@@ -1,5 +1,7 @@
 package com.example.erp.service;
 
+import com.example.erp.util.PageUtils;
+import com.example.erp.util.EnumParser;
 import com.example.erp.dto.leave.LeaveRequestApprovalDTO;
 import com.example.erp.dto.leave.LeaveRequestCreateDTO;
 import com.example.erp.dto.leave.LeaveRequestDTO;
@@ -8,6 +10,7 @@ import com.example.erp.entity.LeaveRequest;
 import com.example.erp.entity.Employee;
 import com.example.erp.entity.User;
 import com.example.erp.exception.AppException;
+import com.example.erp.exception.ResourceNotFoundException;
 import com.example.erp.repository.LeaveRequestRepository;
 import com.example.erp.repository.EmployeeRepository;
 import com.example.erp.mapper.LeaveRequestMapper;
@@ -43,18 +46,9 @@ public class LeaveRequestService {
     public LeaveRequestDTO createLeaveRequest(LeaveRequestCreateDTO dto, User currentUser) {
         // Check if the employee exists
         Employee employee = employeeRepository.findById(dto.getEmployeeId())
-                .orElseThrow(() -> new AppException("Employee not found with ID: " + dto.getEmployeeId()));
+                .orElseThrow(() -> new ResourceNotFoundException("Employee not found with ID: " + dto.getEmployeeId()));
 
-        // Check if the current user is the employee (employees can only create their own leave requests)
-        // Or if the current user is a manager/HR creating on behalf of an employee?
-        // Based on requirements, employees submit their own leave requests.
-        // So we'll enforce that the employeeId in the DTO matches the current user's employee record.
-        // We need to get the employee record of the current user.
-        // We'll assume that the current user has an associated employee record.
-        // We'll get the employee by userId from the current user.
-        // But we don't have a direct way to get employee from userId in the service.
-        // We can add a method to EmployeeRepository to find by userId.
-        // We already have findByUserId in EmployeeRepository.
+        // Employees submit their own leave requests: the employee in the request must be the caller.
 
         Employee currentEmployee = employeeRepository.findByUserId(currentUser.getId())
                 .orElseThrow(() -> new AppException("Current user is not associated with an employee record"));
@@ -71,7 +65,7 @@ public class LeaveRequestService {
         // Create leave request entity
         LeaveRequest leaveRequest = leaveRequestMapper.toEntity(dto);
         leaveRequest.setEmployee(employee);
-        leaveRequest.setStatus("PENDING"); // Default status
+        leaveRequest.setStatus(LeaveRequest.LeaveStatus.PENDING);
 
         // Save leave request
         LeaveRequest savedLeaveRequest = leaveRequestRepository.save(leaveRequest);
@@ -89,7 +83,7 @@ public class LeaveRequestService {
      */
     public LeaveRequestDTO getLeaveRequestById(UUID id) {
         LeaveRequest leaveRequest = leaveRequestRepository.findById(id)
-                .orElseThrow(() -> new AppException("Leave request not found with ID: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Leave request not found with ID: " + id));
         return leaveRequestMapper.toDto(leaveRequest);
     }
 
@@ -107,7 +101,7 @@ public class LeaveRequestService {
      * Get leave requests by status
      */
     public java.util.List<LeaveRequestDTO> getLeaveRequestsByStatus(String status) {
-        java.util.List<LeaveRequest> leaveRequests = leaveRequestRepository.findByStatus(status);
+        java.util.List<LeaveRequest> leaveRequests = leaveRequestRepository.findByStatus(EnumParser.parse(LeaveRequest.LeaveStatus.class, status, "leave status"));
         return leaveRequests.stream()
                 .map(leaveRequestMapper::toDto)
                 .collect(Collectors.toList());
@@ -138,15 +132,15 @@ public class LeaveRequestService {
 
         Pageable pageable = PageRequest.of(page, size, sort);
 
-        // Base repository call - we'll get all and filter for simplicity
-        Page<LeaveRequest> leaveRequestsPage = leaveRequestRepository.findAll(pageable);
+        // Load everything in the requested order; filters below run in memory, then one page is cut out.
+        java.util.List<LeaveRequest> allLeaveRequests = leaveRequestRepository.findAll(pageable.getSort());
 
         // Apply filters
-        java.util.List<LeaveRequest> filteredList = leaveRequestsPage.getContent().stream()
+        java.util.List<LeaveRequest> filteredList = allLeaveRequests.stream()
                 .filter(lr -> employeeId == null ||
                         lr.getEmployee().getId().equals(employeeId))
                 .filter(lr -> status == null ||
-                        lr.getStatus().equalsIgnoreCase(status))
+                        lr.getStatus() != null && lr.getStatus().name().equalsIgnoreCase(status))
                 .filter(lr -> startDate == null ||
                         !lr.getStartDate().isBefore(startDate))
                 .filter(lr -> endDate == null ||
@@ -157,24 +151,20 @@ public class LeaveRequestService {
         java.util.List<LeaveRequest> roleFilteredList = filteredList.stream()
                 .filter(lr -> {
                     // If current user is an employee, they can only see their own leave requests
-                    if (currentUser.getUser().Role.EMPLOYEE.equals(currentUser.getUser().getRole())) {
+                    if (currentUser.getRole() == User.Role.EMPLOYEE) {
                         Employee currentEmployee = employeeRepository.findByUserId(currentUser.getId())
                                 .orElseThrow(() -> new AppException("Current user is not associated with an employee record"));
                         return lr.getEmployee().getId().equals(currentEmployee.getId());
                     }
                     // If current user is a manager, they can see leave requests for their department
-                    // We'll need to check if the manager is a manager of the department of the employee in the leave request
-                    // For simplicity, we'll allow managers to see all leave requests for now.
-                    // We'll implement proper manager filtering later if needed.
+                    // Managers and admins currently see all requests (not only their own department's).
                     // If current user is an admin, they can see all.
                     return true;
                 })
                 .collect(Collectors.toList());
 
         // Create a new page with filtered content
-        int start = (int) pageable.getOffset();
-        int end = Math.min((start + pageable.getPageSize()), roleFilteredList.size());
-        java.util.List<LeaveRequest> filteredPageContent = roleFilteredList.subList(start, end);
+        java.util.List<LeaveRequest> filteredPageContent = PageUtils.pageContent(roleFilteredList, pageable);
 
         return new PageImpl<>(filteredPageContent, pageable, roleFilteredList.size())
                 .map(leaveRequestMapper::toDto);
@@ -186,10 +176,10 @@ public class LeaveRequestService {
      */
     public LeaveRequestDTO approveOrRejectLeaveRequest(UUID id, LeaveRequestApprovalDTO dto, User currentUser) {
         LeaveRequest leaveRequest = leaveRequestRepository.findById(id)
-                .orElseThrow(() -> new AppException("Leave request not found with ID: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Leave request not found with ID: " + id));
 
         // Check if the leave request is pending
-        if (!"PENDING".equalsIgnoreCase(leaveRequest.getStatus())) {
+        if (leaveRequest.getStatus() != LeaveRequest.LeaveStatus.PENDING) {
             throw new AppException("Leave request is not in pending status");
         }
 
@@ -198,18 +188,20 @@ public class LeaveRequestService {
         Employee currentEmployee = employeeRepository.findByUserId(currentUser.getId())
                 .orElseThrow(() -> new AppException("Current user is not associated with an employee record"));
 
-        // For simplicity, we'll allow any manager to approve/reject any leave request.
-        // We'll add a check that the current user has the MANAGER role.
-        if (!currentUser.getUser().Role.MANAGER.equals(currentUser.getUser().getRole()) &&
-                !currentUser.getUser().Role.ADMIN.equals(currentUser.getUser().getRole())) {
+        // Any manager or admin may decide a request; restricting managers to their own department is a planned improvement.
+        if (currentUser.getRole() != User.Role.MANAGER &&
+                currentUser.getRole() != User.Role.ADMIN) {
             throw new AppException("Only managers and admins can approve or reject leave requests");
         }
 
-        // TODO: Add more specific manager-department check
 
         // Update the leave request
         if (dto.getStatus() != null) {
-            leaveRequest.setStatus(dto.getStatus().toUpperCase());
+            LeaveRequest.LeaveStatus decision = EnumParser.parse(LeaveRequest.LeaveStatus.class, dto.getStatus(), "leave status");
+            if (decision != LeaveRequest.LeaveStatus.APPROVED && decision != LeaveRequest.LeaveStatus.REJECTED) {
+                throw new AppException("A decision must be APPROVED or REJECTED");
+            }
+            leaveRequest.setStatus(decision);
         }
         if (dto.getApprovedAt() != null) {
             leaveRequest.setApprovedAt(dto.getApprovedAt());
@@ -237,10 +229,10 @@ public class LeaveRequestService {
      */
     public LeaveRequestDTO cancelLeaveRequest(UUID id, User currentUser) {
         LeaveRequest leaveRequest = leaveRequestRepository.findById(id)
-                .orElseThrow(() -> new AppException("Leave request not found with ID: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Leave request not found with ID: " + id));
 
         // Check if the leave request is pending
-        if (!"PENDING".equalsIgnoreCase(leaveRequest.getStatus())) {
+        if (leaveRequest.getStatus() != LeaveRequest.LeaveStatus.PENDING) {
             throw new AppException("Only pending leave requests can be cancelled");
         }
 
@@ -252,11 +244,8 @@ public class LeaveRequestService {
             throw new AppException("Only the employee who created the leave request can cancel it");
         }
 
-        // Update the status to cancelled (we'll treat cancelled as a status, but we don't have it in the enum.
-        // We'll add a status CANCELLED, or we can delete the request.
-        // Based on requirements, employees can cancel leave requests.
-        // We'll set the status to "CANCELLED".
-        leaveRequest.setStatus("CANCELLED");
+        // Cancelled requests are kept (not deleted) so they stay in the history and audit log.
+        leaveRequest.setStatus(LeaveRequest.LeaveStatus.CANCELLED);
 
         // Save the updated leave request
         LeaveRequest updatedLeaveRequest = leaveRequestRepository.save(leaveRequest);

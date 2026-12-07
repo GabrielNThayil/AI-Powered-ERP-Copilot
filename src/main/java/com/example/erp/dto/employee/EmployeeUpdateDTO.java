@@ -1,5 +1,7 @@
 package com.example.erp.dto.employee;
 
+import java.util.UUID;
+
 import jakarta.validation.constraints.*;
 import lombok.*;
 

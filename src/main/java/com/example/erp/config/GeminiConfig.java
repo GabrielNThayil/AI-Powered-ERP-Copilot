@@ -12,8 +12,7 @@ public class GeminiConfig {
 
     @Bean
     public WebClient webClient() {
-        return WebClient.builder()
-                .baseUrl("https://generativelanguage.googleapis.com/v1beta/models/gemini-pro:generateContent")
-                .build();
+        // Shared HTTP client; GeminiClient builds the full request URL for the configured model.
+        return WebClient.builder().build();
     }
 }

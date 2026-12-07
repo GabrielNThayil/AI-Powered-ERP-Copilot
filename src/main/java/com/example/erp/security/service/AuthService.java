@@ -2,6 +2,7 @@ package com.example.erp.security.service;
 
 import com.example.erp.entity.User;
 import com.example.erp.exception.AppException;
+import com.example.erp.exception.ResourceNotFoundException;
 import com.example.erp.repository.UserRepository;
 import com.example.erp.security.dto.AuthenticationRequestDTO;
 import com.example.erp.security.dto.AuthenticationResponseDTO;
@@ -112,7 +113,7 @@ public class AuthService {
 
         // Fetch user info for response
         User user = userRepository.findByEmail(username)
-                .orElseThrow(() -> new AppException("User not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
         return AuthenticationResponseDTO.builder()
                 .accessToken(token)

@@ -1,6 +1,7 @@
 package com.example.erp.service;
 
-import com.example.erp.dto.leave.LeaveRequestApprovalDTO;
+import com.example.erp.mapper.LeaveRequestMapperImpl;
+import org.mockito.Spy;import com.example.erp.dto.leave.LeaveRequestApprovalDTO;
 import com.example.erp.dto.leave.LeaveRequestCreateDTO;
 import com.example.erp.dto.leave.LeaveRequestDTO;
 import com.example.erp.entity.LeaveRequest;
@@ -20,13 +21,11 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
-
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-
-import static org.junit.jupiter.Assertions.*;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
@@ -42,8 +41,9 @@ class LeaveRequestServiceTest {
     @Mock
     private EmployeeRepository employeeRepository;
 
-    @Mock
-    private LeaveRequestMapper leaveRequestMapper;
+    // Real MapStruct mapper, so the tests check actual entity <-> DTO mapping.
+    @Spy
+    private LeaveRequestMapper leaveRequestMapper = new LeaveRequestMapperImpl();
 
     @Mock
     private AuditLogService auditLogService;
@@ -74,7 +74,7 @@ class LeaveRequestServiceTest {
         testEmployee.setDesignation("Test Engineer");
         testEmployee.setSalary(50000.0);
         testEmployee.setDateOfJoining(LocalDateTime.now().minusYears(1));
-        testEmployee.setEmploymentStatus("FULL_TIME");
+        testEmployee.setEmploymentStatus(Employee.EmploymentStatus.FULL_TIME);
 
         testLeaveRequest = new LeaveRequest();
         testLeaveRequest.setId(UUID.randomUUID());
@@ -83,7 +83,7 @@ class LeaveRequestServiceTest {
         testLeaveRequest.setStartDate(LocalDateTime.now().plusDays(10));
         testLeaveRequest.setEndDate(LocalDateTime.now().plusDays(15));
         testLeaveRequest.setReason("Vacation request");
-        testLeaveRequest.setStatus("PENDING");
+        testLeaveRequest.setStatus(LeaveRequest.LeaveStatus.PENDING);
         testLeaveRequest.setCreatedAt(LocalDateTime.now().minusDays(1));
         testLeaveRequest.setUpdatedAt(LocalDateTime.now());
     }
@@ -110,8 +110,8 @@ class LeaveRequestServiceTest {
         leaveRequestToSave.setLeaveType(dto.getLeaveType());
         leaveRequestToSave.setStartDate(dto.getStartDate());
         leaveRequestToSave.setEndDate(dto.getEndDate());
-        dto.setReason(dto.getReason());
-        leaveRequestToSave.setStatus("PENDING");
+        leaveRequestToSave.setReason(dto.getReason());
+        leaveRequestToSave.setStatus(LeaveRequest.LeaveStatus.PENDING);
 
         when(leaveRequestMapper.toEntity(dto)).thenReturn(leaveRequestToSave);
         when(leaveRequestRepository.save(any(LeaveRequest.class))).thenAnswer(invocation -> {
@@ -127,7 +127,7 @@ class LeaveRequestServiceTest {
         assertNotNull(result);
         assertEquals(dto.getLeaveType(), result.getLeaveType());
         assertEquals(dto.getReason(), result.getReason());
-        verify(auditLogService).log(eq(currentUser), eq("CREATE_LEAVE_REQUEST"), eq("LEAVE_REQUEST"), any(), anyString());
+        verify(auditLogService).log(eq(currentUser), eq("CREATE_LEAVE_REQUEST"), eq("LEAVE_REQUEST"), any(UUID.class), anyString());
     }
 
     @Test
@@ -162,7 +162,7 @@ class LeaveRequestServiceTest {
             leaveRequestService.createLeaveRequest(dto, otherUser);
         });
         assertTrue(exception.getMessage().contains("Employees can only create leave requests for themselves"));
-        verify(auditLogService, never()).log(any(), any(), any(), any(), any());
+        verifyNoInteractions(auditLogService);
     }
 
     @Test
@@ -189,9 +189,9 @@ class LeaveRequestServiceTest {
         managerEmployee.setDesignation("Manager");
         managerEmployee.setSalary(80000.0);
         managerEmployee.setDateOfJoining(LocalDateTime.now().minusYears(2));
-        managerEmployee.setEmploymentStatus("FULL_TIME");
+        managerEmployee.setEmploymentStatus(Employee.EmploymentStatus.FULL_TIME);
 
-        when(employeeRepository.findByUserId(managerUser.getId())).thenReturn(Optional.of(managerEmployee));
+        lenient().when(employeeRepository.findByUserId(managerUser.getId())).thenReturn(Optional.of(managerEmployee));
 
         LeaveRequestApprovalDTO dto = new LeaveRequestApprovalDTO();
         dto.setStatus("APPROVED");
@@ -205,7 +205,7 @@ class LeaveRequestServiceTest {
         updatedLeaveRequest.setStartDate(testLeaveRequest.getStartDate());
         updatedLeaveRequest.setEndDate(testLeaveRequest.getEndDate());
         updatedLeaveRequest.setReason(testLeaveRequest.getReason());
-        updatedLeaveRequest.setStatus("APPROVED");
+        updatedLeaveRequest.setStatus(LeaveRequest.LeaveStatus.APPROVED);
         updatedLeaveRequest.setApprovedBy(managerEmployee);
         updatedLeaveRequest.setApprovedAt(LocalDateTime.now());
         updatedLeaveRequest.setCreatedAt(testLeaveRequest.getCreatedAt());
@@ -226,7 +226,7 @@ class LeaveRequestServiceTest {
     @Test
     void testApproveOrRejectLeaveRequest_NotPending_ThrowsException() {
         // Arrange
-        testLeaveRequest.setStatus("APPROVED"); // already approved
+        testLeaveRequest.setStatus(LeaveRequest.LeaveStatus.APPROVED); // already approved
         when(leaveRequestRepository.findById(testLeaveRequest.getId())).thenReturn(Optional.of(testLeaveRequest));
 
         User managerUser = new User();
@@ -242,7 +242,7 @@ class LeaveRequestServiceTest {
         managerEmployee.setUser(managerUser);
         // ... other fields
 
-        when(employeeRepository.findByUserId(managerUser.getId())).thenReturn(Optional.of(managerEmployee));
+        lenient().when(employeeRepository.findByUserId(managerUser.getId())).thenReturn(Optional.of(managerEmployee));
 
         LeaveRequestApprovalDTO dto = new LeaveRequestApprovalDTO();
         dto.setStatus("APPROVED");
@@ -252,7 +252,7 @@ class LeaveRequestServiceTest {
             leaveRequestService.approveOrRejectLeaveRequest(testLeaveRequest.getId(), dto, managerUser);
         });
         assertTrue(exception.getMessage().contains("Leave request is not in pending status"));
-        verify(auditLogService, never()).log(any(), any(), any(), any(), any());
+        verifyNoInteractions(auditLogService);
     }
 
     @Test
@@ -270,7 +270,7 @@ class LeaveRequestServiceTest {
         updatedLeaveRequest.setStartDate(testLeaveRequest.getStartDate());
         updatedLeaveRequest.setEndDate(testLeaveRequest.getEndDate());
         updatedLeaveRequest.setReason(testLeaveRequest.getReason());
-        updatedLeaveRequest.setStatus("CANCELLED"); // We set to CANCELLED in service
+        updatedLeaveRequest.setStatus(LeaveRequest.LeaveStatus.CANCELLED); // We set to CANCELLED in service
         updatedLeaveRequest.setApprovedBy(null);
         updatedLeaveRequest.setApprovedAt(null);
         updatedLeaveRequest.setCreatedAt(testLeaveRequest.getCreatedAt());
@@ -290,17 +290,17 @@ class LeaveRequestServiceTest {
     @Test
     void testCancelLeaveRequest_NotPending_ThrowsException() {
         // Arrange
-        testLeaveRequest.setStatus("APPROVED"); // not pending
+        testLeaveRequest.setStatus(LeaveRequest.LeaveStatus.APPROVED); // not pending
         when(leaveRequestRepository.findById(testLeaveRequest.getId())).thenReturn(Optional.of(testLeaveRequest));
 
         // Current user is the employee
-        when(employeeRepository.findByUserId(currentUser.getId())).thenReturn(Optional.of(testEmployee));
+        lenient().when(employeeRepository.findByUserId(currentUser.getId())).thenReturn(Optional.of(testEmployee));
 
         // Act & Assert
         AppException exception = assertThrows(AppException.class, () -> {
             leaveRequestService.cancelLeaveRequest(testLeaveRequest.getId(), currentUser);
         });
         assertTrue(exception.getMessage().contains("Only pending leave requests can be cancelled"));
-        verify(auditLogService, never()).log(any(), any(), any(), any(), any());
+        verifyNoInteractions(auditLogService);
     }
 }

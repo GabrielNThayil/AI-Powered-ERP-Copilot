@@ -1,6 +1,7 @@
 package com.example.erp.service;
 
-import com.example.erp.dto.expense.ExpenseApprovalDTO;
+import com.example.erp.mapper.ExpenseMapperImpl;
+import org.mockito.Spy;import com.example.erp.dto.expense.ExpenseApprovalDTO;
 import com.example.erp.dto.expense.ExpenseCreateDTO;
 import com.example.erp.dto.expense.ExpenseDTO;
 import com.example.erp.entity.Expense;
@@ -11,22 +12,20 @@ import com.example.erp.repository.ExpenseRepository;
 import com.example.erp.repository.EmployeeRepository;
 import com.example.erp.mapper.ExpenseMapper;
 import com.example.erp.service.AuditLogService;
-import org.junit.jupiter.BeforeEach;
-import org.junit.jupiter.Test;
-import org.junit.jupiter.extension.ExtendWith;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
-
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-
-import static org.junit.jupiter.Assertions.*;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
@@ -42,8 +41,9 @@ class ExpenseServiceTest {
     @Mock
     private EmployeeRepository employeeRepository;
 
-    @Mock
-    private ExpenseMapper expenseMapper;
+    // Real MapStruct mapper, so the tests check actual entity <-> DTO mapping.
+    @Spy
+    private ExpenseMapper expenseMapper = new ExpenseMapperImpl();
 
     @Mock
     private AuditLogService auditLogService;
@@ -74,7 +74,7 @@ class ExpenseServiceTest {
         testEmployee.setDesignation("Test Engineer");
         testEmployee.setSalary(50000.0);
         testEmployee.setDateOfJoining(LocalDateTime.now().minusYears(1));
-        testEmployee.setEmploymentStatus("FULL_TIME");
+        testEmployee.setEmploymentStatus(Employee.EmploymentStatus.FULL_TIME);
 
         testExpense = new Expense();
         testExpense.setId(UUID.randomUUID());
@@ -83,7 +83,7 @@ class ExpenseServiceTest {
         testExpense.setCategory("TRAVEL");
         testExpense.setDescription("Business trip");
         testExpense.setExpenseDate(LocalDateTime.now());
-        testExpense.setStatus("PENDING");
+        testExpense.setStatus(Expense.ExpenseStatus.PENDING);
         testExpense.setCreatedAt(LocalDateTime.now().minusDays(1));
         testExpense.setUpdatedAt(LocalDateTime.now());
     }
@@ -109,7 +109,7 @@ class ExpenseServiceTest {
         expenseToSave.setCategory(dto.getCategory());
         expenseToSave.setDescription(dto.getDescription());
         expenseToSave.setExpenseDate(dto.getExpenseDate());
-        expenseToSave.setStatus("PENDING");
+        expenseToSave.setStatus(Expense.ExpenseStatus.PENDING);
 
         when(expenseMapper.toEntity(dto)).thenReturn(expenseToSave);
         when(expenseRepository.save(any(Expense.class))).thenAnswer(invocation -> {
@@ -126,7 +126,7 @@ class ExpenseServiceTest {
         assertEquals(dto.getAmount(), result.getAmount());
         assertEquals(dto.getCategory(), result.getCategory());
         assertEquals(dto.getDescription(), result.getDescription());
-        verify(auditLogService).log(eq(currentUser), eq("CREATE_EXPENSE"), eq("EXPENSE"), any(), anyString());
+        verify(auditLogService).log(eq(currentUser), eq("CREATE_EXPENSE"), eq("EXPENSE"), any(UUID.class), anyString());
     }
 
     @Test
@@ -161,7 +161,7 @@ class ExpenseServiceTest {
             expenseService.createExpense(dto, otherUser);
         });
         assertTrue(exception.getMessage().contains("Employees can only create expenses for themselves"));
-        verify(auditLogService, never()).log(any(), any(), any(), any(), any());
+        verifyNoInteractions(auditLogService);
     }
 
     @Test
@@ -188,9 +188,9 @@ class ExpenseServiceTest {
         managerEmployee.setDesignation("Manager");
         managerEmployee.setSalary(80000.0);
         managerEmployee.setDateOfJoining(LocalDateTime.now().minusYears(2));
-        managerEmployee.setEmploymentStatus("FULL_TIME");
+        managerEmployee.setEmploymentStatus(Employee.EmploymentStatus.FULL_TIME);
 
-        when(employeeRepository.findByUserId(managerUser.getId())).thenReturn(Optional.of(managerEmployee));
+        lenient().when(employeeRepository.findByUserId(managerUser.getId())).thenReturn(Optional.of(managerEmployee));
 
         ExpenseApprovalDTO dto = new ExpenseApprovalDTO();
         dto.setStatus("APPROVED");
@@ -203,7 +203,7 @@ class ExpenseServiceTest {
         updatedExpense.setCategory(testExpense.getCategory());
         updatedExpense.setDescription(testExpense.getDescription());
         updatedExpense.setExpenseDate(testExpense.getExpenseDate());
-        updatedExpense.setStatus("APPROVED");
+        updatedExpense.setStatus(Expense.ExpenseStatus.APPROVED);
         updatedExpense.setApprovedBy(managerEmployee);
         updatedExpense.setApprovedAt(LocalDateTime.now());
         updatedExpense.setCreatedAt(testExpense.getCreatedAt());
@@ -224,7 +224,7 @@ class ExpenseServiceTest {
     @Test
     void testApproveOrRejectExpense_NotPending_ThrowsException() {
         // Arrange
-        testExpense.setStatus("APPROVED"); // already approved
+        testExpense.setStatus(Expense.ExpenseStatus.APPROVED); // already approved
         when(expenseRepository.findById(testExpense.getId())).thenReturn(Optional.of(testExpense));
 
         User managerUser = new User();
@@ -240,7 +240,7 @@ class ExpenseServiceTest {
         managerEmployee.setUser(managerUser);
         // ... other fields
 
-        when(employeeRepository.findByUserId(managerUser.getId())).thenReturn(Optional.of(managerEmployee));
+        lenient().when(employeeRepository.findByUserId(managerUser.getId())).thenReturn(Optional.of(managerEmployee));
 
         ExpenseApprovalDTO dto = new ExpenseApprovalDTO();
         dto.setStatus("APPROVED");
@@ -250,6 +250,6 @@ class ExpenseServiceTest {
             expenseService.approveOrRejectExpense(testExpense.getId(), dto, managerUser);
         });
         assertTrue(exception.getMessage().contains("Expense is not in pending status"));
-        verify(auditLogService, never()).log(any(), any(), any(), any(), any());
+        verifyNoInteractions(auditLogService);
     }
 }

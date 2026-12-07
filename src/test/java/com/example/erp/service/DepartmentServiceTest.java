@@ -1,6 +1,9 @@
 package com.example.erp.service;
 
-import com.example.erp.dto.department.DepartmentCreateDTO;
+import org.springframework.data.domain.Sort;
+import com.example.erp.mapper.DepartmentMapperImpl;
+import org.mockito.Spy;
+import java.time.LocalDateTime;import com.example.erp.dto.department.DepartmentCreateDTO;
 import com.example.erp.dto.department.DepartmentDTO;
 import com.example.erp.dto.department.DepartmentUpdateDTO;
 import com.example.erp.entity.Department;
@@ -20,12 +23,10 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
-
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-
-import static org.junit.jupiter.Assertions.*;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
@@ -41,8 +42,9 @@ class DepartmentServiceTest {
     @Mock
     private EmployeeRepository employeeRepository;
 
-    @Mock
-    private DepartmentMapper departmentMapper;
+    // Real MapStruct mapper, so the tests check actual entity <-> DTO mapping.
+    @Spy
+    private DepartmentMapper departmentMapper = new DepartmentMapperImpl();
 
     @Mock
     private AuditLogService auditLogService;
@@ -73,7 +75,7 @@ class DepartmentServiceTest {
         testManager.setDesignation("Manager");
         testManager.setSalary(80000.0);
         testManager.setDateOfJoining(LocalDateTime.now().minusYears(2));
-        testManager.setEmploymentStatus("FULL_TIME");
+        testManager.setEmploymentStatus(Employee.EmploymentStatus.FULL_TIME);
 
         testDepartment = new Department();
         testDepartment.setId(UUID.randomUUID());
@@ -118,7 +120,7 @@ class DepartmentServiceTest {
         assertNotNull(result);
         assertEquals(dto.getName(), result.getName());
         assertEquals(dto.getBudget(), result.getBudget());
-        verify(auditLogService).log(eq(currentUser), eq("CREATE_DEPARTMENT"), eq("DEPARTMENT"), any(), anyString());
+        verify(auditLogService).log(eq(currentUser), eq("CREATE_DEPARTMENT"), eq("DEPARTMENT"), any(UUID.class), anyString());
     }
 
     @Test
@@ -137,7 +139,7 @@ class DepartmentServiceTest {
             departmentService.createDepartment(dto, currentUser);
         });
         assertTrue(exception.getMessage().contains("Department name already exists"));
-        verify(auditLogService, never()).log(any(), any(), any(), any(), any());
+        verifyNoInteractions(auditLogService);
     }
 
     @Test
@@ -162,7 +164,7 @@ class DepartmentServiceTest {
         assertNotNull(result);
         assertEquals(testDepartment.getId(), result.getId());
         assertEquals(testDepartment.getName(), result.getName());
-        verify(auditLogService, never()).log(any(), any(), any(), any(), any());
+        verifyNoInteractions(auditLogService);
     }
 
     @Test
@@ -198,19 +200,35 @@ class DepartmentServiceTest {
     }
 
     @Test
+    void testGetAllDepartments_SecondPage_ReturnsRemainingItemsWithoutError() {
+        // Regression: paging used to slice the filtered list with the raw page offset,
+        // so any page after the first threw IndexOutOfBoundsException.
+        Department second = new Department();
+        second.setId(UUID.randomUUID());
+        second.setName("Finance");
+        when(departmentRepository.findAll(any(Sort.class))).thenReturn(List.of(testDepartment, second));
+
+        Page<DepartmentDTO> page1 = departmentService.getAllDepartments(1, 1, "name", "asc", null, null);
+        Page<DepartmentDTO> beyond = departmentService.getAllDepartments(5, 1, "name", "asc", null, null);
+
+        assertEquals(2, page1.getTotalElements());
+        assertEquals("Finance", page1.getContent().get(0).getName());
+        assertTrue(beyond.getContent().isEmpty());
+    }
+
+    @Test
     void testGetAllDepartments_WithFilters() {
         // Arrange
-        Page<Department> departmentPage = new PageImpl<>(List.of(testDepartment));
-        when(departmentRepository.findAll(any(Pageable.class))).thenReturn(departmentPage);
+        when(departmentRepository.findAll(any(Sort.class))).thenReturn(List.of(testDepartment));
 
         // Act
         Page<DepartmentDTO> result = departmentService.getAllDepartments(0, 10, "createdAt", "desc",
-                testDepartment.getName(), testManager.getId(), currentUser);
+                testDepartment.getName(), testManager.getId());
 
         // Assert
         assertNotNull(result);
         assertEquals(1, result.getTotalElements());
         assertEquals(testDepartment.getId(), result.getContent().get(0).getId());
-        verify(auditLogService, never()).log(any(), any(), any(), any(), any());
+        verifyNoInteractions(auditLogService);
     }
 }

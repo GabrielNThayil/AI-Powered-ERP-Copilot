@@ -15,7 +15,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationCurrentUser;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.ArrayList;
@@ -43,7 +43,7 @@ public class AiCopilotController {
     })
     @PostMapping("/query")
     public ResponseEntity<AiCopilotResponseDTO> query(@Valid @RequestBody AiCopilotRequestDTO request,
-                                                      @AuthenticationCurrentUser User currentUser) {
+                                                      @AuthenticationPrincipal(expression = "user") User currentUser) {
         log.info("Received question from user {}: {}", currentUser.getEmail(), request.getQuestion());
         AiCopilotResponseDTO response = aiCopilotService.processQuestion(request);
         return ResponseEntity.ok(response);
@@ -58,7 +58,7 @@ public class AiCopilotController {
             @ApiResponse(responseCode = "200", description = "List of suggested questions")
     })
     @GetMapping("/suggestions")
-    public ResponseEntity<List<String>> getSuggestions(@AuthenticationCurrentUser User currentUser) {
+    public ResponseEntity<List<String>> getSuggestions(@AuthenticationPrincipal(expression = "user") User currentUser) {
         log.info("Fetching suggested questions for user: {}", currentUser.getEmail());
         List<String> suggestions = new ArrayList<>();
         suggestions.add("How many employees do we have?");

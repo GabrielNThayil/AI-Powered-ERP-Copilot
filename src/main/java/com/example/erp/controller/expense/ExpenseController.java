@@ -1,5 +1,8 @@
 package com.example.erp.controller.expense;
 
+import java.util.UUID;
+import java.time.LocalDateTime;
+
 import com.example.erp.dto.expense.ExpenseApprovalDTO;
 import com.example.erp.dto.expense.ExpenseCreateDTO;
 import com.example.erp.dto.expense.ExpenseDTO;
@@ -18,7 +21,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationCurrentUser;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 @Tag(name = "Expense Management", description = "Expense management APIs")
@@ -44,7 +47,7 @@ public class ExpenseController {
     })
     @PostMapping
     public ResponseEntity<ExpenseDTO> createExpense(@Valid @RequestBody ExpenseCreateDTO dto,
-                                                    @AuthenticationCurrentUser User currentUser) {
+                                                    @AuthenticationPrincipal(expression = "user") User currentUser) {
         log.info("Creating expense for employee ID: {} by user: {}", dto.getEmployeeId(), currentUser.getEmail());
         ExpenseDTO createdExpense = expenseService.createExpense(dto, currentUser);
         return ResponseEntity.status(201).body(createdExpense);
@@ -61,7 +64,7 @@ public class ExpenseController {
     })
     @GetMapping("/{id}")
     public ResponseEntity<ExpenseDTO> getExpenseById(@PathVariable UUID id,
-                                                     @AuthenticationCurrentUser User currentUser) {
+                                                     @AuthenticationPrincipal(expression = "user") User currentUser) {
         log.info("Fetching expense with ID: {} by user: {}", id, currentUser.getEmail());
         ExpenseDTO expense = expenseService.getExpenseById(id);
         return ResponseEntity.ok(expense);
@@ -78,7 +81,7 @@ public class ExpenseController {
     })
     @GetMapping("/employee/{employeeId}")
     public ResponseEntity<java.util.List<ExpenseDTO>> getExpensesByEmployeeId(@PathVariable UUID employeeId,
-                                                                              @AuthenticationCurrentUser User currentUser) {
+                                                                              @AuthenticationPrincipal(expression = "user") User currentUser) {
         log.info("Fetching expenses for employee ID: {} by user: {}", employeeId, currentUser.getEmail());
         java.util.List<ExpenseDTO> expenses = expenseService.getExpensesByEmployeeId(employeeId);
         return ResponseEntity.ok(expenses);
@@ -94,7 +97,7 @@ public class ExpenseController {
     })
     @GetMapping("/status/{status}")
     public ResponseEntity<java.util.List<ExpenseDTO>> getExpensesByStatus(@PathVariable String status,
-                                                                          @AuthenticationCurrentUser User currentUser) {
+                                                                          @AuthenticationPrincipal(expression = "user") User currentUser) {
         log.info("Fetching expenses with status: {} by user: {}", status, currentUser.getEmail());
         java.util.List<ExpenseDTO> expenses = expenseService.getExpensesByStatus(status);
         return ResponseEntity.ok(expenses);
@@ -112,7 +115,7 @@ public class ExpenseController {
     public ResponseEntity<java.util.List<ExpenseDTO>> getExpensesByDateRange(
             @RequestParam LocalDateTime startDate,
             @RequestParam LocalDateTime endDate,
-            @AuthenticationCurrentUser User currentUser) {
+            @AuthenticationPrincipal(expression = "user") User currentUser) {
         log.info("Fetching expenses from {} to {} by user: {}", startDate, endDate, currentUser.getEmail());
         java.util.List<ExpenseDTO> expenses = expenseService.getExpensesByDateRange(startDate, endDate);
         return ResponseEntity.ok(expenses);
@@ -136,7 +139,7 @@ public class ExpenseController {
             @RequestParam(required = false) String status,
             @RequestParam(required = false) LocalDateTime startDate,
             @RequestParam(required = false) LocalDateTime endDate,
-            @AuthenticationCurrentUser User currentUser) {
+            @AuthenticationPrincipal(expression = "user") User currentUser) {
         log.info("Fetching expenses with filters by user: {}", currentUser.getEmail());
         Page<ExpenseDTO> expenses = expenseService.getAllExpenses(page, size, sortBy, direction,
                 employeeId, status, startDate, endDate, currentUser);
@@ -158,7 +161,7 @@ public class ExpenseController {
     @PutMapping("/{id}/approve")
     public ResponseEntity<ExpenseDTO> approveExpense(@PathVariable UUID id,
                                                      @Valid @RequestBody ExpenseApprovalDTO dto,
-                                                     @AuthenticationCurrentUser User currentUser) {
+                                                     @AuthenticationPrincipal(expression = "user") User currentUser) {
         log.info("Approving expense with ID: {} by user: {}", id, currentUser.getEmail());
         // Set status to APPROVED
         dto.setStatus("APPROVED");
@@ -181,7 +184,7 @@ public class ExpenseController {
     @PutMapping("/{id}/reject")
     public ResponseEntity<ExpenseDTO> rejectExpense(@PathVariable UUID id,
                                                     @Valid @RequestBody ExpenseApprovalDTO dto,
-                                                    @AuthenticationCurrentUser User currentUser) {
+                                                    @AuthenticationPrincipal(expression = "user") User currentUser) {
         log.info("Rejecting expense with ID: {} by user: {}", id, currentUser.getEmail());
         // Set status to REJECTED
         dto.setStatus("REJECTED");

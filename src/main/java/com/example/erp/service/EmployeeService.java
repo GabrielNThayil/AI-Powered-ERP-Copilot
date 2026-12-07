@@ -1,5 +1,7 @@
 package com.example.erp.service;
 
+import com.example.erp.util.PageUtils;
+import com.example.erp.util.EnumParser;
 import com.example.erp.dto.employee.EmployeeCreateDTO;
 import com.example.erp.dto.employee.EmployeeDTO;
 import com.example.erp.dto.employee.EmployeeUpdateDTO;
@@ -7,6 +9,7 @@ import com.example.erp.entity.Employee;
 import com.example.erp.entity.User;
 import com.example.erp.entity.Department;
 import com.example.erp.exception.AppException;
+import com.example.erp.exception.ResourceNotFoundException;
 import com.example.erp.repository.EmployeeRepository;
 import com.example.erp.repository.UserRepository;
 import com.example.erp.repository.DepartmentRepository;
@@ -57,7 +60,7 @@ public class EmployeeService {
 
         // Check if the user exists
         User user = userRepository.findById(dto.getUserId())
-                .orElseThrow(() -> new AppException("User not found with ID: " + dto.getUserId()));
+                .orElseThrow(() -> new ResourceNotFoundException("User not found with ID: " + dto.getUserId()));
 
         // Check if the user is already associated with an employee
         if (employeeRepository.findByUserId(user.getId()).isPresent()) {
@@ -66,7 +69,7 @@ public class EmployeeService {
 
         // Check if the department exists
         Department department = departmentRepository.findById(dto.getDepartmentId())
-                .orElseThrow(() -> new AppException("Department not found with ID: " + dto.getDepartmentId()));
+                .orElseThrow(() -> new ResourceNotFoundException("Department not found with ID: " + dto.getDepartmentId()));
 
         // Create employee entity
         Employee employee = employeeMapper.toEntity(dto);
@@ -89,7 +92,7 @@ public class EmployeeService {
      */
     public EmployeeDTO getEmployeeById(UUID id) {
         Employee employee = employeeRepository.findById(id)
-                .orElseThrow(() -> new AppException("Employee not found with ID: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Employee not found with ID: " + id));
         return employeeMapper.toDto(employee);
     }
 
@@ -98,7 +101,7 @@ public class EmployeeService {
      */
     public EmployeeDTO getEmployeeByEmployeeId(String employeeId) {
         Employee employee = employeeRepository.findByEmployeeId(employeeId)
-                .orElseThrow(() -> new AppException("Employee not found with employee ID: " + employeeId));
+                .orElseThrow(() -> new ResourceNotFoundException("Employee not found with employee ID: " + employeeId));
         return employeeMapper.toDto(employee);
     }
 
@@ -114,20 +117,13 @@ public class EmployeeService {
 
         Pageable pageable = PageRequest.of(page, size, sort);
 
-        // We'll use repository methods for filtering. For simplicity, we'll do it in service.
-        // But we can also use JPA specifications or Querydsl. For now, we'll do basic filtering.
-        // Since we don't have custom repository methods for all these filters, we'll fetch all and filter.
-        // This is not efficient for large datasets. We'll improve later if needed.
-        // For now, we'll get all and then filter.
-
-        // Alternatively, we can create custom queries in the repository. Let's do that in the repository.
-        // For the sake of time, we'll do a simple implementation that gets all and filters.
-        // In a real application, we would use specifications.
-
-        Page<Employee> employeesPage = employeeRepository.findAll(pageable);
+        // Filters are applied in memory, which is fine for an ERP of this size.
+        // For large tables this should move into the database (JPA Specifications).
+        // Load everything in the requested order; filters below run in memory, then one page is cut out.
+        java.util.List<Employee> allEmployees = employeeRepository.findAll(pageable.getSort());
 
         // Apply filters
-        List<Employee> filteredList = employeesPage.getContent().stream()
+        List<Employee> filteredList = allEmployees.stream()
                 .filter(emp -> name == null ||
                         emp.getName().toLowerCase().contains(name.toLowerCase()))
                 .filter(emp -> email == null ||
@@ -137,13 +133,11 @@ public class EmployeeService {
                 .filter(emp -> departmentId == null ||
                         (emp.getDepartment() != null && emp.getDepartment().getId().equals(departmentId)))
                 .filter(emp -> employmentStatus == null ||
-                        emp.getEmploymentStatus().equalsIgnoreCase(employmentStatus))
+                        emp.getEmploymentStatus() != null && emp.getEmploymentStatus().name().equalsIgnoreCase(employmentStatus))
                 .collect(Collectors.toList());
 
         // Create a new page with filtered content
-        int start = (int) pageable.getOffset();
-        int end = Math.min((start + pageable.getPageSize()), filteredList.size());
-        List<Employee> filteredPageContent = filteredList.subList(start, end);
+        List<Employee> filteredPageContent = PageUtils.pageContent(filteredList, pageable);
 
         return new PageImpl<>(filteredPageContent, pageable, filteredList.size())
                 .map(employeeMapper::toDto);
@@ -154,7 +148,7 @@ public class EmployeeService {
      */
     public EmployeeDTO updateEmployee(UUID id, EmployeeUpdateDTO dto, User currentUser) {
         Employee employee = employeeRepository.findById(id)
-                .orElseThrow(() -> new AppException("Employee not found with ID: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Employee not found with ID: " + id));
 
         // Check if employeeId is being changed and if it already exists
         if (dto.getEmployeeId() != null && !dto.getEmployeeId().equals(employee.getEmployeeId())) {
@@ -197,11 +191,11 @@ public class EmployeeService {
         }
         if (dto.getDepartmentId() != null) {
             Department department = departmentRepository.findById(dto.getDepartmentId())
-                    .orElseThrow(() -> new AppException("Department not found with ID: " + dto.getDepartmentId()));
+                    .orElseThrow(() -> new ResourceNotFoundException("Department not found with ID: " + dto.getDepartmentId()));
             employee.setDepartment(department);
         }
         if (dto.getEmploymentStatus() != null) {
-            employee.setEmploymentStatus(dto.getEmploymentStatus());
+            employee.setEmploymentStatus(EnumParser.parse(Employee.EmploymentStatus.class, dto.getEmploymentStatus(), "employment status"));
         }
 
         Employee updatedEmployee = employeeRepository.save(employee);
@@ -218,7 +212,7 @@ public class EmployeeService {
      */
     public void deleteEmployee(UUID id, User currentUser) {
         Employee employee = employeeRepository.findById(id)
-                .orElseThrow(() -> new AppException("Employee not found with ID: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Employee not found with ID: " + id));
 
         // Log before deletion
         auditLogService.log(currentUser, "DELETE_EMPLOYEE", "EMPLOYEE", employee.getId(),

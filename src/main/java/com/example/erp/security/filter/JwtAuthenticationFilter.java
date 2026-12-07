@@ -1,5 +1,7 @@
 package com.example.erp.security.filter;
 
+import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
+import io.jsonwebtoken.ExpiredJwtException;
 import com.example.erp.security.service.CustomUserDetailsService;
 import com.example.erp.security.JwtTokenUtil;
 import jakarta.servlet.FilterChain;
@@ -9,12 +11,12 @@ import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-    import org.springframework.security.core.context.SecurityContextHolder;
-    import org.springframework.security.core.userdetails.UserDetails;
-    import org.springframework.stereotype.Component;
-    import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.stereotype.Component;
+import org.springframework.web.filter.OncePerRequestFilter;
 
-    import java.io.IOException;
+import java.io.IOException;
 
     /**
      * Filter to validate JWT tokens in request headers
@@ -44,7 +46,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
                     log.error("JWT Token has expired", e);
                 }
             } else {
-                logger.debug("No JWT token found in request");
+                log.debug("No JWT token found in request");
             }
 
             // Validate token if we have a username and no existing authentication
@@ -55,7 +57,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
                     UsernamePasswordAuthenticationToken usernamePasswordAuthenticationToken = new UsernamePasswordAuthenticationToken(
                             userDetails, null, userDetails.getAuthorities());
                     usernamePasswordAuthenticationToken
-                            .setDetails(authenticationDetailsSource.buildDetails(request));
+                            .setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
 
                     SecurityContextHolder.getContext().setAuthentication(usernamePasswordAuthenticationToken);
                     log.debug("User {} authenticated successfully", username);

@@ -1,5 +1,7 @@
 package com.example.erp.repository;
 
+import java.time.LocalDateTime;
+
 import com.example.erp.entity.Employee;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -20,9 +22,13 @@ public interface EmployeeRepository extends JpaRepository<Employee, UUID> {
 
     Optional<Employee> findByEmail(String email);
 
+    boolean existsByEmployeeId(String employeeId);
+
+    boolean existsByEmail(String email);
+
     List<Employee> findByDepartmentId(UUID departmentId);
 
-    List<Employee> findByEmploymentStatus(String status);
+    List<Employee> findByEmploymentStatus(Employee.EmploymentStatus status);
 
     Optional<Employee> findByUserId(UUID userId);
 

@@ -1,5 +1,7 @@
 package com.example.erp.controller.employee;
 
+import java.util.UUID;
+
 import com.example.erp.dto.employee.EmployeeCreateDTO;
 import com.example.erp.dto.employee.EmployeeDTO;
 import com.example.erp.dto.employee.EmployeeUpdateDTO;
@@ -17,7 +19,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationCurrentUser;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 @Tag(name = "Employee Management", description = "Employee management APIs")
@@ -43,7 +45,7 @@ public class EmployeeController {
     })
     @PostMapping
     public ResponseEntity<EmployeeDTO> createEmployee(@Valid @RequestBody EmployeeCreateDTO dto,
-                                                      @AuthenticationCurrentUser User currentUser) {
+                                                      @AuthenticationPrincipal(expression = "user") User currentUser) {
         log.info("Creating employee with employeeId: {} by user: {}", dto.getEmployeeId(), currentUser.getEmail());
         EmployeeDTO createdEmployee = employeeService.createEmployee(dto, currentUser);
         return ResponseEntity.status(201).body(createdEmployee);
@@ -60,7 +62,7 @@ public class EmployeeController {
     })
     @GetMapping("/{id}")
     public ResponseEntity<EmployeeDTO> getEmployeeById(@PathVariable UUID id,
-                                                       @AuthenticationCurrentUser User currentUser) {
+                                                       @AuthenticationPrincipal(expression = "user") User currentUser) {
         log.info("Fetching employee with ID: {} by user: {}", id, currentUser.getEmail());
         EmployeeDTO employee = employeeService.getEmployeeById(id);
         return ResponseEntity.ok(employee);
@@ -77,7 +79,7 @@ public class EmployeeController {
     })
     @GetMapping("/employee-id/{employeeId}")
     public ResponseEntity<EmployeeDTO> getEmployeeByEmployeeId(@PathVariable String employeeId,
-                                                               @AuthenticationCurrentUser User currentUser) {
+                                                               @AuthenticationPrincipal(expression = "user") User currentUser) {
         log.info("Fetching employee with employeeId: {} by user: {}", employeeId, currentUser.getEmail());
         EmployeeDTO employee = employeeService.getEmployeeByEmployeeId(employeeId);
         return ResponseEntity.ok(employee);
@@ -105,7 +107,7 @@ public class EmployeeController {
             @RequestParam(required = false) String designation,
             @RequestParam(required = false) UUID departmentId,
             @RequestParam(required = false) String employmentStatus,
-            @AuthenticationCurrentUser User currentUser) {
+            @AuthenticationPrincipal(expression = "user") User currentUser) {
         log.info("Fetching employees with filters by user: {}", currentUser.getEmail());
         Page<EmployeeDTO> employees = employeeService.getAllEmployees(page, size, sortBy, direction,
                 name, email, designation, departmentId, employmentStatus);
@@ -127,7 +129,7 @@ public class EmployeeController {
     @PutMapping("/{id}")
     public ResponseEntity<EmployeeDTO> updateEmployee(@PathVariable UUID id,
                                                       @Valid @RequestBody EmployeeUpdateDTO dto,
-                                                      @AuthenticationCurrentUser User currentUser) {
+                                                      @AuthenticationPrincipal(expression = "user") User currentUser) {
         log.info("Updating employee with ID: {} by user: {}", id, currentUser.getEmail());
         EmployeeDTO updatedEmployee = employeeService.updateEmployee(id, dto, currentUser);
         return ResponseEntity.ok(updatedEmployee);
@@ -145,7 +147,7 @@ public class EmployeeController {
     })
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteEmployee(@PathVariable UUID id,
-                                               @AuthenticationCurrentUser User currentUser) {
+                                               @AuthenticationPrincipal(expression = "user") User currentUser) {
         log.info("Deleting employee with ID: {} by user: {}", id, currentUser.getEmail());
         employeeService.deleteEmployee(id, currentUser);
         return ResponseEntity.noContent().build();
@@ -161,7 +163,7 @@ public class EmployeeController {
     })
     @GetMapping("/department/{departmentId}")
     public ResponseEntity<java.util.List<EmployeeDTO>> getEmployeesByDepartmentId(@PathVariable UUID departmentId,
-                                                                                  @AuthenticationCurrentUser User currentUser) {
+                                                                                  @AuthenticationPrincipal(expression = "user") User currentUser) {
         log.info("Fetching employees for department ID: {} by user: {}", departmentId, currentUser.getEmail());
         java.util.List<EmployeeDTO> employees = employeeService.getEmployeesByDepartmentId(departmentId);
         return ResponseEntity.ok(employees);

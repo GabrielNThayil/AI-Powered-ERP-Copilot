@@ -1,6 +1,7 @@
 package com.example.erp.service;
 
-import com.example.erp.dto.employee.EmployeeCreateDTO;
+import com.example.erp.mapper.EmployeeMapperImpl;
+import org.mockito.Spy;import com.example.erp.dto.employee.EmployeeCreateDTO;
 import com.example.erp.dto.employee.EmployeeDTO;
 import com.example.erp.dto.employee.EmployeeUpdateDTO;
 import com.example.erp.entity.Employee;
@@ -19,11 +20,9 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.*;
-
 import java.time.LocalDateTime;
 import java.util.*;
-
-import static org.junit.jupiter.Assertions.*;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
@@ -42,8 +41,9 @@ class EmployeeServiceTest {
     @Mock
     private DepartmentRepository departmentRepository;
 
-    @Mock
-    private EmployeeMapper employeeMapper;
+    // Real MapStruct mapper, so the tests check actual entity <-> DTO mapping.
+    @Spy
+    private EmployeeMapper employeeMapper = new EmployeeMapperImpl();
 
     @Mock
     private AuditLogService auditLogService;
@@ -80,7 +80,7 @@ class EmployeeServiceTest {
         testEmployee.setSalary(50000.0);
         testEmployee.setDateOfJoining(LocalDateTime.now().minusYears(1));
         testEmployee.setDepartment(testDepartment);
-        testEmployee.setEmploymentStatus("FULL_TIME");
+        testEmployee.setEmploymentStatus(Employee.EmploymentStatus.FULL_TIME);
         testEmployee.setCreatedAt(LocalDateTime.now().minusDays(1));
         testEmployee.setUpdatedAt(LocalDateTime.now());
     }
@@ -117,7 +117,7 @@ class EmployeeServiceTest {
         testEmployee.setSalary(dto.getSalary());
         testEmployee.setDateOfJoining(dto.getDateOfJoining());
         testEmployee.setDepartment(testDepartment);
-        testEmployee.setEmploymentStatus(dto.getEmploymentStatus());
+        testEmployee.setEmploymentStatus(Employee.EmploymentStatus.valueOf(dto.getEmploymentStatus()));
 
         when(employeeMapper.toEntity(dto)).thenReturn(employeeToSave);
         when(employeeRepository.save(any(Employee.class))).thenAnswer(invocation -> {
@@ -133,7 +133,7 @@ class EmployeeServiceTest {
         assertNotNull(result);
         assertEquals(dto.getName(), result.getName());
         assertEquals(dto.getEmail(), result.getEmail());
-        verify(auditLogService).log(eq(currentUser), eq("CREATE_EMPLOYEE"), eq("EMPLOYEE"), any(), anyString());
+        verify(auditLogService).log(eq(currentUser), eq("CREATE_EMPLOYEE"), eq("EMPLOYEE"), any(UUID.class), anyString());
     }
 
     @Test
@@ -158,7 +158,7 @@ class EmployeeServiceTest {
             employeeService.createEmployee(dto, currentUser);
         });
         assertTrue(exception.getMessage().contains("Employee ID already exists"));
-        verify(auditLogService, never()).log(any(), any(), any(), any(), any());
+        verifyNoInteractions(auditLogService);
     }
 
     @Test
@@ -177,7 +177,7 @@ class EmployeeServiceTest {
                 testEmployee.getDateOfJoining(),
                 testEmployee.getDepartment().getId(),
                 testEmployee.getDepartment().getName(),
-                testEmployee.getEmploymentStatus(),
+                testEmployee.getEmploymentStatus().name(),
                 testEmployee.getCreatedAt(),
                 testEmployee.getUpdatedAt()
         ));
@@ -189,7 +189,7 @@ class EmployeeServiceTest {
         assertNotNull(result);
         assertEquals(testEmployee.getId(), result.getId());
         assertEquals(testEmployee.getName(), result.getName());
-        verify(auditLogService, never()).log(any(), any(), any(), any(), any()); // No audit log for get
+        verifyNoInteractions(auditLogService); // No audit log for get
     }
 
     @Test
@@ -214,8 +214,8 @@ class EmployeeServiceTest {
         dto.setSalary(55000.0);
 
         when(employeeRepository.findById(employeeId)).thenReturn(Optional.of(testEmployee));
-        when(employeeRepository.existsByEmployeeId(anyString())).thenReturn(false);
-        when(employeeRepository.existsByEmail(anyString())).thenReturn(false);
+        lenient().when(employeeRepository.existsByEmployeeId(anyString())).thenReturn(false);
+        lenient().when(employeeRepository.existsByEmail(anyString())).thenReturn(false);
 
         Employee updatedEmployee = new Employee();
         updatedEmployee.setId(testEmployee.getId());
@@ -262,18 +262,17 @@ class EmployeeServiceTest {
     @Test
     void testGetAllEmployees_WithFilters() {
         // Arrange
-        Page<Employee> employeePage = new PageImpl<>(List.of(testEmployee));
-        when(employeeRepository.findAll(any(Pageable.class))).thenReturn(employeePage);
+        when(employeeRepository.findAll(any(Sort.class))).thenReturn(List.of(testEmployee));
 
         // Act
         Page<EmployeeDTO> result = employeeService.getAllEmployees(0, 10, "createdAt", "desc",
-                testEmployee.getName(), null, null, testDepartment.getId(), null, currentUser);
+                testEmployee.getName(), null, null, testDepartment.getId(), null);
 
         // Assert
         assertNotNull(result);
         assertEquals(1, result.getTotalElements());
         assertEquals(testEmployee.getId(), result.getContent().get(0).getId());
         // Audit log is not called for getAll in service (we didn't add it)
-        verify(auditLogService, never()).log(any(), any(), any(), any(), any());
+        verifyNoInteractions(auditLogService);
     }
 }

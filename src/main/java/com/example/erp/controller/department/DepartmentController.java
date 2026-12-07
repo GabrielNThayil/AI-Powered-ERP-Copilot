@@ -1,5 +1,7 @@
 package com.example.erp.controller.department;
 
+import java.util.UUID;
+
 import com.example.erp.dto.department.DepartmentCreateDTO;
 import com.example.erp.dto.department.DepartmentDTO;
 import com.example.erp.dto.department.DepartmentUpdateDTO;
@@ -18,7 +20,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationCurrentUser;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 @Tag(name = "Department Management", description = "Department management APIs")
@@ -44,7 +46,7 @@ public class DepartmentController {
     })
     @PostMapping
     public ResponseEntity<DepartmentDTO> createDepartment(@Valid @RequestBody DepartmentCreateDTO dto,
-                                                          @AuthenticationCurrentUser User currentUser) {
+                                                          @AuthenticationPrincipal(expression = "user") User currentUser) {
         log.info("Creating department with name: {} by user: {}", dto.getName(), currentUser.getEmail());
         DepartmentDTO createdDepartment = departmentService.createDepartment(dto, currentUser);
         return ResponseEntity.status(201).body(createdDepartment);
@@ -61,7 +63,7 @@ public class DepartmentController {
     })
     @GetMapping("/{id}")
     public ResponseEntity<DepartmentDTO> getDepartmentById(@PathVariable UUID id,
-                                                           @AuthenticationCurrentUser User currentUser) {
+                                                           @AuthenticationPrincipal(expression = "user") User currentUser) {
         log.info("Fetching department with ID: {} by user: {}", id, currentUser.getEmail());
         DepartmentDTO department = departmentService.getDepartmentById(id);
         return ResponseEntity.ok(department);
@@ -78,7 +80,7 @@ public class DepartmentController {
     })
     @GetMapping("/name/{name}")
     public ResponseEntity<DepartmentDTO> getDepartmentByName(@PathVariable String name,
-                                                             @AuthenticationCurrentUser User currentUser) {
+                                                             @AuthenticationPrincipal(expression = "user") User currentUser) {
         log.info("Fetching department with name: {} by user: {}", name, currentUser.getEmail());
         DepartmentDTO department = departmentService.getDepartmentByName(name);
         return ResponseEntity.ok(department);
@@ -100,7 +102,7 @@ public class DepartmentController {
             @RequestParam(defaultValue = "desc") String direction,
             @RequestParam(required = false) String name,
             @RequestParam(required = false) UUID managerId,
-            @AuthenticationCurrentUser User currentUser) {
+            @AuthenticationPrincipal(expression = "user") User currentUser) {
         log.info("Fetching departments with filters by user: {}", currentUser.getEmail());
         Page<DepartmentDTO> departments = departmentService.getAllDepartments(page, size, sortBy, direction,
                 name, managerId);
@@ -122,7 +124,7 @@ public class DepartmentController {
     @PutMapping("/{id}")
     public ResponseEntity<DepartmentDTO> updateDepartment(@PathVariable UUID id,
                                                           @Valid @RequestBody DepartmentUpdateDTO dto,
-                                                          @AuthenticationCurrentUser User currentUser) {
+                                                          @AuthenticationPrincipal(expression = "user") User currentUser) {
         log.info("Updating department with ID: {} by user: {}", id, currentUser.getEmail());
         DepartmentDTO updatedDepartment = departmentService.updateDepartment(id, dto, currentUser);
         return ResponseEntity.ok(updatedDepartment);
@@ -140,7 +142,7 @@ public class DepartmentController {
     })
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteDepartment(@PathVariable UUID id,
-                                                 @AuthenticationCurrentUser User currentUser) {
+                                                 @AuthenticationPrincipal(expression = "user") User currentUser) {
         log.info("Deleting department with ID: {} by user: {}", id, currentUser.getEmail());
         departmentService.deleteDepartment(id, currentUser);
         return ResponseEntity.noContent().build();
@@ -156,7 +158,7 @@ public class DepartmentController {
     })
     @GetMapping("/{departmentId}/employees")
     public ResponseEntity<java.util.List<EmployeeDTO>> getEmployeesInDepartment(@PathVariable UUID departmentId,
-                                                                                @AuthenticationCurrentUser User currentUser) {
+                                                                                @AuthenticationPrincipal(expression = "user") User currentUser) {
         log.info("Fetching employees for department ID: {} by user: {}", departmentId, currentUser.getEmail());
         java.util.List<EmployeeDTO> employees = departmentService.getEmployeesInDepartment(departmentId);
         return ResponseEntity.ok(employees);

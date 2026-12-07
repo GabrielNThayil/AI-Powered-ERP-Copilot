@@ -27,7 +27,7 @@ public class Department {
     @Column(nullable = false)
     private String name;
 
-    @Column(name = "budget", precision = 15, scale = 2)
+    @Column(name = "budget")
     private Double budget;
 
     @ManyToOne(fetch = FetchType.LAZY)

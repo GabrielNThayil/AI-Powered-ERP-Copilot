@@ -1,5 +1,7 @@
 package com.example.erp.repository;
 
+import java.time.LocalDateTime;
+
 import com.example.erp.entity.AuditLog;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;

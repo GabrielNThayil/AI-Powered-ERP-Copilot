@@ -58,6 +58,6 @@ public class LeaveRequest {
     private LocalDateTime updatedAt;
 
     public enum LeaveStatus {
-        PENDING, APPROVED, REJECTED
+        PENDING, APPROVED, REJECTED, CANCELLED
     }
 }

@@ -1,5 +1,8 @@
 package com.example.erp.controller.auditlog;
 
+import java.util.UUID;
+import java.time.LocalDateTime;
+
 import com.example.erp.dto.auditlog.AuditLogDTO;
 import com.example.erp.entity.User;
 import com.example.erp.service.AuditLogService;
@@ -15,7 +18,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.core.annotation.AuthenticationCurrentUser;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 @Tag(name = "Audit Logs", description = "Audit logging APIs")
@@ -50,7 +53,7 @@ public class AuditLogController {
             @RequestParam(required = false) String entityId,
             @RequestParam(required = false) LocalDateTime startDate,
             @RequestParam(required = false) LocalDateTime endDate,
-            @AuthenticationCurrentUser User currentUser) {
+            @AuthenticationPrincipal(expression = "user") User currentUser) {
         log.info("Fetching audit logs with filters by user: {}", currentUser.getEmail());
         Page<AuditLogDTO> auditLogs = auditLogService.getAuditLogs(page, size, sortBy, direction,
                 userId, action, entityType, entityId, startDate, endDate);
@@ -71,7 +74,7 @@ public class AuditLogController {
     @GetMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<AuditLogDTO> getAuditLogById(@PathVariable UUID id,
-                                                       @AuthenticationCurrentUser User currentUser) {
+                                                       @AuthenticationPrincipal(expression = "user") User currentUser) {
         log.info("Fetching audit log with ID: {} by user: {}", id, currentUser.getEmail());
         AuditLogDTO auditLog = auditLogService.getAuditLogById(id);
         return ResponseEntity.ok(auditLog);

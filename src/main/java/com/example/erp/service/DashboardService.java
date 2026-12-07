@@ -1,5 +1,7 @@
 package com.example.erp.service;
 
+import com.example.erp.entity.Expense;
+import com.example.erp.entity.LeaveRequest;
 import com.example.erp.dto.dashboard.*;
 import com.example.erp.entity.*;
 import com.example.erp.repository.*;
@@ -34,10 +36,10 @@ public class DashboardService {
     public SummaryDTO getSummary() {
         Long totalEmployees = employeeRepository.count();
         Long totalDepartments = departmentRepository.count();
-        Long totalPendingLeaves = leaveRequestRepository.countByStatus("PENDING");
-        Long totalApprovedLeaves = leaveRequestRepository.countByStatus("APPROVED");
-        Long totalPendingExpenses = expenseRepository.countByStatus("PENDING");
-        Long totalApprovedExpenses = expenseRepository.countByStatus("APPROVED");
+        Long totalPendingLeaves = leaveRequestRepository.countByStatus(LeaveRequest.LeaveStatus.PENDING);
+        Long totalApprovedLeaves = leaveRequestRepository.countByStatus(LeaveRequest.LeaveStatus.APPROVED);
+        Long totalPendingExpenses = expenseRepository.countByStatus(Expense.ExpenseStatus.PENDING);
+        Long totalApprovedExpenses = expenseRepository.countByStatus(Expense.ExpenseStatus.APPROVED);
 
         return SummaryDTO.builder()
                 .totalEmployees(totalEmployees)
@@ -72,7 +74,7 @@ public class DashboardService {
      * Get count of pending leave requests
      */
     public PendingLeavesCountDTO getPendingLeavesCount() {
-        Long count = leaveRequestRepository.countByStatus("PENDING");
+        Long count = leaveRequestRepository.countByStatus(LeaveRequest.LeaveStatus.PENDING);
         return PendingLeavesCountDTO.builder()
                 .count(count)
                 .build();
@@ -84,7 +86,7 @@ public class DashboardService {
      * In a real app, we might filter by current year or as per parameters.
      */
     public ApprovedLeavesCountDTO getApprovedLeavesCount() {
-        Long count = leaveRequestRepository.countByStatus("APPROVED");
+        Long count = leaveRequestRepository.countByStatus(LeaveRequest.LeaveStatus.APPROVED);
         return ApprovedLeavesCountDTO.builder()
                 .count(count)
                 .build();
@@ -94,7 +96,7 @@ public class DashboardService {
      * Get count of pending expense claims
      */
     public PendingExpensesCountDTO getPendingExpensesCount() {
-        Long count = expenseRepository.countByStatus("PENDING");
+        Long count = expenseRepository.countByStatus(Expense.ExpenseStatus.PENDING);
         return PendingExpensesCountDTO.builder()
                 .count(count)
                 .build();
@@ -104,7 +106,7 @@ public class DashboardService {
      * Get count of approved expense claims (optional date filtering)
      */
     public ApprovedExpensesCountDTO getApprovedExpensesCount() {
-        Long count = expenseRepository.countByStatus("APPROVED");
+        Long count = expenseRepository.countByStatus(Expense.ExpenseStatus.APPROVED);
         return ApprovedExpensesCountDTO.builder()
                 .count(count)
                 .build();
@@ -114,13 +116,14 @@ public class DashboardService {
      * Get monthly expense trends for the last 6 months
      */
     public java.util.List<MonthlyExpenseTrendsDTO> getMonthlyExpenseTrends() {
-        // We'll get expenses from the last 6 months
         LocalDateTime sixMonthsAgo = LocalDateTime.now().minusMonths(6);
         java.util.List<Object[]> results = expenseRepository.getMonthlyExpenseTrends(sixMonthsAgo);
         java.util.List<MonthlyExpenseTrendsDTO> dtos = new ArrayList<>();
         for (Object[] row : results) {
-            LocalDateTime month = (LocalDateTime) row[0];
-            Double totalExpense = ((Number) row[1]).doubleValue();
+            int year = ((Number) row[0]).intValue();
+            int monthOfYear = ((Number) row[1]).intValue();
+            LocalDateTime month = LocalDateTime.of(year, monthOfYear, 1, 0, 0);
+            Double totalExpense = ((Number) row[2]).doubleValue();
             dtos.add(MonthlyExpenseTrendsDTO.builder()
                     .month(month)
                     .totalExpense(totalExpense)
@@ -134,7 +137,6 @@ public class DashboardService {
      * For simplicity, we'll compute for the current month.
      */
     public java.util.List<DepartmentExpenseBreakdownDTO> getDepartmentExpenseBreakdown() {
-        // We'll compute for the current month
         LocalDateTime startOfMonth = LocalDateTime.now().withDayOfMonth(1).withHour(0).withMinute(0).withSecond(0).withNano(0);
         LocalDateTime endOfMonth = startOfMonth.plusMonths(1).minusSeconds(1);
         java.util.List<Object[]> results = expenseRepository.getDepartmentExpenseBreakdown(startOfMonth, endOfMonth);

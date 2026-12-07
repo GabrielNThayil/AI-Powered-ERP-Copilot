@@ -1,22 +1,19 @@
 package com.example.erp.repository;
-
 import com.example.erp.entity.Expense;
 import com.example.erp.entity.Employee;
-com.example.erp.entity.User;
+import com.example.erp.entity.User;
 import com.example.erp.entity.Department;
-import org.junit.jupiter.BeforeEach;
-import org.junit.jupiter.Test;
-import org.junit.jupiter.extension.ExtendWith;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
-
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-
-import static org.junit.jupiter.Assertions.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Test for ExpenseRepository custom queries
@@ -57,7 +54,7 @@ class ExpenseRepositoryTest {
         testEmployee.setDesignation("Test Engineer");
         testEmployee.setSalary(50000.0);
         testEmployee.setDateOfJoining(LocalDateTime.now().minusYears(1));
-        testEmployee.setEmploymentStatus("FULL_TIME");
+        testEmployee.setEmploymentStatus(Employee.EmploymentStatus.FULL_TIME);
         entityManager.persist(testEmployee);
         entityManager.flush();
 
@@ -82,7 +79,7 @@ class ExpenseRepositoryTest {
         expense.setCategory("TRAVEL");
         expense.setDescription("Test expense");
         expense.setExpenseDate(LocalDateTime.now());
-        expense.setStatus("PENDING");
+        expense.setStatus(Expense.ExpenseStatus.PENDING);
         entityManager.persist(expense);
         entityManager.flush();
 
@@ -101,7 +98,7 @@ class ExpenseRepositoryTest {
         pendingExpense.setCategory("TRAVEL");
         pendingExpense.setDescription("Pending expense");
         pendingExpense.setExpenseDate(LocalDateTime.now());
-        pendingExpense.setStatus("PENDING");
+        pendingExpense.setStatus(Expense.ExpenseStatus.PENDING);
         entityManager.persist(pendingExpense);
         entityManager.flush();
 
@@ -112,14 +109,14 @@ class ExpenseRepositoryTest {
         approvedExpense.setCategory("FOOD");
         approvedExpense.setDescription("Approved expense");
         approvedExpense.setExpenseDate(LocalDateTime.now());
-        approvedExpense.setStatus("APPROVED");
+        approvedExpense.setStatus(Expense.ExpenseStatus.APPROVED);
         entityManager.persist(approvedExpense);
         entityManager.flush();
 
-        List<Expense> result = expenseRepository.findByStatus("PENDING");
+        List<Expense> result = expenseRepository.findByStatus(Expense.ExpenseStatus.PENDING);
         assertFalse(result.isEmpty());
         assertEquals(1, result.size());
-        assertEquals("PENDING", result.get(0).getStatus());
+        assertEquals(Expense.ExpenseStatus.PENDING, result.get(0).getStatus());
     }
 
     @Test
@@ -134,7 +131,7 @@ class ExpenseRepositoryTest {
         expenseInRange.setCategory("TRAVEL");
         expenseInRange.setDescription("In range expense");
         expenseInRange.setExpenseDate(LocalDateTime.now().minusDays(5));
-        expenseInRange.setStatus("PENDING");
+        expenseInRange.setStatus(Expense.ExpenseStatus.PENDING);
         entityManager.persist(expenseInRange);
         entityManager.flush();
 
@@ -145,7 +142,7 @@ class ExpenseRepositoryTest {
         expenseOld.setCategory("TRAVEL");
         expenseOld.setDescription("Old expense");
         expenseOld.setExpenseDate(LocalDateTime.now().minusDays(20));
-        expenseOld.setStatus("PENDING");
+        expenseOld.setStatus(Expense.ExpenseStatus.PENDING);
         entityManager.persist(expenseOld);
         entityManager.flush();
 
@@ -164,7 +161,7 @@ class ExpenseRepositoryTest {
         expense.setCategory("TRAVEL");
         expense.setDescription("Test expense");
         expense.setExpenseDate(LocalDateTime.now());
-        expense.setStatus("PENDING");
+        expense.setStatus(Expense.ExpenseStatus.PENDING);
         entityManager.persist(expense);
         entityManager.flush();
 
@@ -180,51 +177,36 @@ class ExpenseRepositoryTest {
 
     @Test
     void testGetMonthlyExpenseTrends() {
-        // Create expenses in different months
+        // Two expenses in each of the last two months (relative to today, so the test never ages out)
         LocalDateTime now = LocalDateTime.now();
-        LocalDateTime jan = now.withMonth(1).withDayOfMonth(15);
-        LocalDateTime feb = now.withMonth(2).withDayOfMonth(15);
+        LocalDateTime lastMonth = now.minusMonths(1).withDayOfMonth(10);
+        LocalDateTime twoMonthsAgo = now.minusMonths(2).withDayOfMonth(10);
+        persistExpense(lastMonth, 100.0);
+        persistExpense(lastMonth.plusDays(5), 50.0);
+        persistExpense(twoMonthsAgo, 200.0);
+        persistExpense(now.minusMonths(9), 999.0); // outside the 6-month window
 
-        Expense expenseJan = new Expense();
-        expenseJan.setEmployee(testEmployee);
-        expenseJan.setAmount(100.0);
-        expenseJan.setCategory("TRAVEL");
-        expenseJan.setDescription("January expense");
-        expenseJan.setExpenseDate(jan);
-        expenseJan.setStatus("PENDING");
-        entityManager.persist(expenseJan);
+        List<Object[]> rows = expenseRepository.getMonthlyExpenseTrends(now.minusMonths(6));
+
+        // Rows are [year, month, total], ordered oldest first
+        assertEquals(2, rows.size());
+        assertEquals(twoMonthsAgo.getYear(), ((Number) rows.get(0)[0]).intValue());
+        assertEquals(twoMonthsAgo.getMonthValue(), ((Number) rows.get(0)[1]).intValue());
+        assertEquals(200.0, ((Number) rows.get(0)[2]).doubleValue(), 0.001);
+        assertEquals(lastMonth.getMonthValue(), ((Number) rows.get(1)[1]).intValue());
+        assertEquals(150.0, ((Number) rows.get(1)[2]).doubleValue(), 0.001);
+    }
+
+    private void persistExpense(LocalDateTime date, double amount) {
+        Expense expense = new Expense();
+        expense.setEmployee(testEmployee);
+        expense.setAmount(amount);
+        expense.setCategory("TRAVEL");
+        expense.setDescription("Expense on " + date.toLocalDate());
+        expense.setExpenseDate(date);
+        expense.setStatus(Expense.ExpenseStatus.PENDING);
+        entityManager.persist(expense);
         entityManager.flush();
-
-        Expense expenseFeb = new Expense();
-        expenseFeb.setEmployee(testEmployee);
-        expenseFeb.setAmount(200.0);
-        expenseFeb.setCategory("FOOD");
-        expenseFeb.setDescription("February expense");
-        expenseFeb.setExpenseDate(feb);
-        expenseFeb.setStatus("PENDING");
-        entityManager.persist(expenseFeb);
-        entityManager.flush();
-
-        LocalDateTime sixMonthsAgo = now.minusMonths(6);
-        List<Object[]> result = expenseRepository.getMonthlyExpenseTrends(sixMonthsAgo);
-        assertFalse(result.isEmpty());
-        // We expect at least two rows (Jan and Feb)
-        assertTrue(result.size() >= 2);
-        // Check that the amounts are correct (we can't guarantee order, but we can check presence)
-        boolean foundJan = false;
-        boolean foundFeb = false;
-        for (Object[] row : result) {
-            LocalDateTime month = (LocalDateTime) row[0];
-            Double amount = (Double) row[1];
-            if (month.getYear() == jan.getYear() && month.getMonthValue() == jan.getMonthValue() && amount == 100.0) {
-                foundJan = true;
-            }
-            if (month.getYear() == feb.getYear() && month.getMonthValue() == feb.getMonthValue() && amount == 200.0) {
-                foundFeb = true;
-            }
-        }
-        assertTrue(foundJan, "January expense not found in results");
-        assertTrue(foundFeb, "February expense not found in results");
     }
 
     @Test
@@ -248,7 +230,7 @@ class ExpenseRepositoryTest {
         employee2.setDesignation("Employee Two");
         employee2.setSalary(45000.0);
         employee2.setDateOfJoining(LocalDateTime.now().minusYears(1));
-        employee2.setEmploymentStatus("FULL_TIME");
+        employee2.setEmploymentStatus(Employee.EmploymentStatus.FULL_TIME);
         entityManager.persist(employee2);
         entityManager.flush();
 
@@ -272,7 +254,7 @@ class ExpenseRepositoryTest {
         expense1.setCategory("TRAVEL");
         expense1.setDescription("Dept1 expense");
         expense1.setExpenseDate(startOfMonth.plusDays(5));
-        expense1.setStatus("PENDING");
+        expense1.setStatus(Expense.ExpenseStatus.PENDING);
         entityManager.persist(expense1);
         entityManager.flush();
 
@@ -282,7 +264,7 @@ class ExpenseRepositoryTest {
         expense2.setCategory("FOOD");
         expense2.setDescription("Dept2 expense");
         expense2.setExpenseDate(startOfMonth.plusDays(10));
-        expense2.setStatus("PENDING");
+        expense2.setStatus(Expense.ExpenseStatus.PENDING);
         entityManager.persist(expense2);
         entityManager.flush();
 
@@ -319,7 +301,7 @@ class ExpenseRepositoryTest {
         expense1.setCategory("TRAVEL");
         expense1.setDescription("Expense 1");
         expense1.setExpenseDate(LocalDateTime.now().minusDays(5));
-        expense1.setStatus("PENDING");
+        expense1.setStatus(Expense.ExpenseStatus.PENDING);
         entityManager.persist(expense1);
         entityManager.flush();
 
@@ -329,7 +311,7 @@ class ExpenseRepositoryTest {
         expense2.setCategory("FOOD");
         expense2.setDescription("Expense 2");
         expense2.setExpenseDate(LocalDateTime.now().minusDays(3));
-        expense2.setStatus("PENDING");
+        expense2.setStatus(Expense.ExpenseStatus.PENDING);
         entityManager.persist(expense2);
         entityManager.flush();
 
@@ -340,7 +322,7 @@ class ExpenseRepositoryTest {
         expenseOld.setCategory("TRAVEL");
         expenseOld.setDescription("Old expense");
         expenseOld.setExpenseDate(LocalDateTime.now().minusDays(20));
-        expenseOld.setStatus("PENDING");
+        expenseOld.setStatus(Expense.ExpenseStatus.PENDING);
         entityManager.persist(expenseOld);
         entityManager.flush();
 

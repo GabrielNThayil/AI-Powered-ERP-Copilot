@@ -1,23 +1,20 @@
 package com.example.erp.service;
-
 import com.example.erp.dto.dashboard.*;
 import com.example.erp.entity.*;
 import com.example.erp.repository.*;
-import org.junit.jupiter.BeforeEach;
-import org.junit.jupiter.Test;
-import org.junit.jupiter.extension.ExtendWith;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
-
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-
-import static org.junit.jupiter.Assertions.*;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
@@ -62,7 +59,7 @@ class DashboardServiceTest {
         emp1.setEmail("emp1@example.com");
         emp1.setSalary(50000.0);
         emp1.setDateOfJoining(LocalDateTime.now().minusYears(2));
-        emp1.setEmploymentStatus("FULL_TIME");
+        emp1.setEmploymentStatus(Employee.EmploymentStatus.FULL_TIME);
 
         Employee emp2 = new Employee();
         emp2.setId(emp2Id);
@@ -71,7 +68,7 @@ class DashboardServiceTest {
         emp2.setEmail("emp2@example.com");
         emp2.setSalary(60000.0);
         emp2.setDateOfJoining(LocalDateTime.now().minusYears(1));
-        emp2.setEmploymentStatus("FULL_TIME");
+        emp2.setEmploymentStatus(Employee.EmploymentStatus.FULL_TIME);
 
         testEmployees = List.of(emp1, emp2);
 
@@ -103,7 +100,7 @@ class DashboardServiceTest {
         lr1.setStartDate(LocalDateTime.now().plusDays(5));
         lr1.setEndDate(LocalDateTime.now().plusDays(10));
         lr1.setReason("Vacation");
-        lr1.setStatus("PENDING");
+        lr1.setStatus(LeaveRequest.LeaveStatus.PENDING);
         lr1.setCreatedAt(LocalDateTime.now());
         lr1.setUpdatedAt(LocalDateTime.now());
 
@@ -114,7 +111,7 @@ class DashboardServiceTest {
         lr2.setStartDate(LocalDateTime.now().plusDays(2));
         lr2.setEndDate(LocalDateTime.now().plusDays(3));
         lr2.setReason("Sick leave");
-        lr2.setStatus("APPROVED");
+        lr2.setStatus(LeaveRequest.LeaveStatus.APPROVED);
         lr2.setCreatedAt(LocalDateTime.now());
         lr2.setUpdatedAt(LocalDateTime.now());
 
@@ -128,7 +125,7 @@ class DashboardServiceTest {
         exp1.setCategory("TRAVEL");
         exp1.setDescription("Trip");
         exp1.setExpenseDate(LocalDateTime.now().minusDays(5));
-        exp1.setStatus("PENDING");
+        exp1.setStatus(Expense.ExpenseStatus.PENDING);
         exp1.setCreatedAt(LocalDateTime.now());
         exp1.setUpdatedAt(LocalDateTime.now());
 
@@ -139,7 +136,7 @@ class DashboardServiceTest {
         exp2.setCategory("FOOD");
         exp2.setDescription("Lunch");
         exp2.setExpenseDate(LocalDateTime.now().minusDays(3));
-        exp2.setStatus("APPROVED");
+        exp2.setStatus(Expense.ExpenseStatus.APPROVED);
         exp2.setCreatedAt(LocalDateTime.now());
         exp2.setUpdatedAt(LocalDateTime.now());
 
@@ -151,10 +148,10 @@ class DashboardServiceTest {
         // Arrange
         when(employeeRepository.count()).thenReturn(2L);
         when(departmentRepository.count()).thenReturn(2L);
-        when(leaveRequestRepository.countByStatus("PENDING")).thenReturn(1L);
-        when(leaveRequestRepository.countByStatus("APPROVED")).thenReturn(1L);
-        when(expenseRepository.countByStatus("PENDING")).thenReturn(1L);
-        when(expenseRepository.countByStatus("APPROVED")).thenReturn(1L);
+        when(leaveRequestRepository.countByStatus(LeaveRequest.LeaveStatus.PENDING)).thenReturn(1L);
+        when(leaveRequestRepository.countByStatus(LeaveRequest.LeaveStatus.APPROVED)).thenReturn(1L);
+        when(expenseRepository.countByStatus(Expense.ExpenseStatus.PENDING)).thenReturn(1L);
+        when(expenseRepository.countByStatus(Expense.ExpenseStatus.APPROVED)).thenReturn(1L);
 
         // Act
         SummaryDTO result = dashboardService.getSummary();
@@ -194,7 +191,7 @@ class DashboardServiceTest {
     @Test
     void testGetPendingLeavesCount() {
         // Arrange
-        when(leaveRequestRepository.countByStatus("PENDING")).thenReturn(1L);
+        when(leaveRequestRepository.countByStatus(LeaveRequest.LeaveStatus.PENDING)).thenReturn(1L);
 
         // Act
         PendingLeavesCountDTO result = dashboardService.getPendingLeavesCount();
@@ -207,7 +204,7 @@ class DashboardServiceTest {
     @Test
     void testGetApprovedLeavesCount() {
         // Arrange
-        when(leaveRequestRepository.countByStatus("APPROVED")).thenReturn(1L);
+        when(leaveRequestRepository.countByStatus(LeaveRequest.LeaveStatus.APPROVED)).thenReturn(1L);
 
         // Act
         ApprovedLeavesCountDTO result = dashboardService.getApprovedLeavesCount();
@@ -220,7 +217,7 @@ class DashboardServiceTest {
     @Test
     void testGetPendingExpensesCount() {
         // Arrange
-        when(expenseRepository.countByStatus("PENDING")).thenReturn(1L);
+        when(expenseRepository.countByStatus(Expense.ExpenseStatus.PENDING)).thenReturn(1L);
 
         // Act
         PendingExpensesCountDTO result = dashboardService.getPendingExpensesCount();
@@ -233,7 +230,7 @@ class DashboardServiceTest {
     @Test
     void testGetApprovedExpensesCount() {
         // Arrange
-        when(expenseRepository.countByStatus("APPROVED")).thenReturn(1L);
+        when(expenseRepository.countByStatus(Expense.ExpenseStatus.APPROVED)).thenReturn(1L);
 
         // Act
         ApprovedExpensesCountDTO result = dashboardService.getApprovedExpensesCount();
@@ -246,10 +243,10 @@ class DashboardServiceTest {
     @Test
     void testGetMonthlyExpenseTrends() {
         // Arrange
-        LocalDateTime sixMonthsAgo = LocalDateTime.now().minusMonths(6);
-        when(expenseRepository.getMonthlyExpenseTrends(sixMonthsAgo)).thenReturn(List.of(
-                new Object[]{LocalDateTime.now().minusMonths(5).withDayOfMonth(1), 150.0},
-                new Object[]{LocalDateTime.now().minusMonths(4).withDayOfMonth(1), 200.0}
+        // The query returns rows of [year, month, total]; "6 months ago" is computed inside the service.
+        when(expenseRepository.getMonthlyExpenseTrends(any(LocalDateTime.class))).thenReturn(List.of(
+                new Object[]{2026, 6, 150.0},
+                new Object[]{2026, 7, 200.0}
         ));
 
         // Act

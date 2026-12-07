@@ -44,7 +44,7 @@ public class Employee {
     @Column(name = "designation", length = 100)
     private String designation;
 
-    @Column(name = "salary", precision = 10, scale = 2)
+    @Column(name = "salary")
     private Double salary;
 
     @Column(name = "date_of_joining")

@@ -1,5 +1,7 @@
 package com.example.erp.service;
 
+import com.example.erp.util.PageUtils;
+import org.springframework.data.domain.PageRequest;
 import com.example.erp.dto.auditlog.AuditLogDTO;
 import com.example.erp.entity.AuditLog;
 import com.example.erp.entity.User;
@@ -50,12 +52,12 @@ public class AuditLogService {
      * Log an audit event with entity ID as UUID
      */
     public void log(User user, String action, String entityType, UUID entityId, String details) {
-        log(user, action, action, entityType, entityId.toString(), details);
+        log(user, action, entityType, entityId.toString(), details);
     }
 
     /**
      * Get audit logs with pagination, sorting, and filtering
-     * Only for admin users (we'll enforce in controller)
+     * Admin-only: enforced with @PreAuthorize in AuditLogController
      */
     public Page<AuditLogDTO> getAuditLogs(int page, int size, String sortBy, String direction,
                                           UUID userId, String action,
@@ -67,11 +69,11 @@ public class AuditLogService {
 
         Pageable pageable = PageRequest.of(page, size, sort);
 
-        // We'll get all and filter for simplicity (not efficient for large data)
-        Page<AuditLog> auditLogsPage = auditLogRepository.findAll(pageable);
+        // Load everything in the requested order; filters below run in memory, then one page is cut out.
+        java.util.List<AuditLog> allAuditLogs = auditLogRepository.findAll(pageable.getSort());
 
         // Apply filters
-        java.util.List<AuditLog> filteredList = auditLogsPage.getContent().stream()
+        java.util.List<AuditLog> filteredList = allAuditLogs.stream()
                 .filter(log -> userId == null ||
                         (log.getUser() != null && log.getUser().getId().equals(userId)))
                 .filter(log -> action == null ||
@@ -87,9 +89,7 @@ public class AuditLogService {
                 .collect(Collectors.toList());
 
         // Create a new page with filtered content
-        int start = (int) pageable.getOffset();
-        int end = Math.min((start + pageable.getPageSize()), filteredList.size());
-        java.util.List<AuditLog> filteredPageContent = filteredList.subList(start, end);
+        java.util.List<AuditLog> filteredPageContent = PageUtils.pageContent(filteredList, pageable);
 
         // Convert to DTOs
         java.util.List<AuditLogDTO> dtos = filteredPageContent.stream()

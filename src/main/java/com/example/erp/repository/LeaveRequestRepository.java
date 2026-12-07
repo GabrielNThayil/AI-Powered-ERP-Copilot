@@ -17,11 +17,11 @@ public interface LeaveRequestRepository extends JpaRepository<LeaveRequest, UUID
 
     List<LeaveRequest> findByEmployeeId(UUID employeeId);
 
-    List<LeaveRequest> findByStatus(String status);
+    List<LeaveRequest> findByStatus(LeaveRequest.LeaveStatus status);
 
     List<LeaveRequest> findByStartDateBetween(LocalDateTime start, LocalDateTime end);
 
     Optional<LeaveRequest> findByIdAndEmployeeId(UUID id, UUID employeeId);
 
-    Long countByStatus(String status);
+    Long countByStatus(LeaveRequest.LeaveStatus status);
 }

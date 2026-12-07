@@ -13,19 +13,21 @@ import java.util.Collections;
  * Custom UserDetails implementation that wraps the User entity
  */
 @Getter
-@ToString
+@ToString(exclude = {"password", "user"})
 public class UserPrinciple implements UserDetails {
 
     private final String id;
     private final String email;
     private final String password;
     private final String role;
+    private final User user;
 
     public UserPrinciple(User user) {
         this.id = user.getId().toString();
         this.email = user.getEmail();
         this.password = user.getPassword();
         this.role = user.getRole().name();
+        this.user = user;
     }
 
     @Override
@@ -50,7 +52,7 @@ public class UserPrinciple implements UserDetails {
     }
 
     @Override
-    public boolean isAccountNonNonLocked() {
+    public boolean isAccountNonLocked() {
         return true;
     }
 
@@ -61,6 +63,6 @@ public class UserPrinciple implements UserDetails {
 
     @Override
     public boolean isEnabled() {
-        return true;
+        return user.getStatus() == User.Status.ACTIVE;
     }
 }

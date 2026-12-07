@@ -1,5 +1,8 @@
 package com.example.erp.controller.leave;
 
+import java.util.UUID;
+import java.time.LocalDateTime;
+
 import com.example.erp.dto.leave.LeaveRequestApprovalDTO;
 import com.example.erp.dto.leave.LeaveRequestCreateDTO;
 import com.example.erp.dto.leave.LeaveRequestDTO;
@@ -18,7 +21,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationCurrentUser;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 @Tag(name = "Leave Management", description = "Leave management APIs")
@@ -44,7 +47,7 @@ public class LeaveRequestController {
     })
     @PostMapping
     public ResponseEntity<LeaveRequestDTO> createLeaveRequest(@Valid @RequestBody LeaveRequestCreateDTO dto,
-                                                              @AuthenticationCurrentUser User currentUser) {
+                                                              @AuthenticationPrincipal(expression = "user") User currentUser) {
         log.info("Creating leave request for employee ID: {} by user: {}", dto.getEmployeeId(), currentUser.getEmail());
         LeaveRequestDTO createdLeaveRequest = leaveRequestService.createLeaveRequest(dto, currentUser);
         return ResponseEntity.status(201).body(createdLeaveRequest);
@@ -61,7 +64,7 @@ public class LeaveRequestController {
     })
     @GetMapping("/{id}")
     public ResponseEntity<LeaveRequestDTO> getLeaveRequestById(@PathVariable UUID id,
-                                                               @AuthenticationCurrentUser User currentUser) {
+                                                               @AuthenticationPrincipal(expression = "user") User currentUser) {
         log.info("Fetching leave request with ID: {} by user: {}", id, currentUser.getEmail());
         LeaveRequestDTO leaveRequest = leaveRequestService.getLeaveRequestById(id);
         return ResponseEntity.ok(leaveRequest);
@@ -78,7 +81,7 @@ public class LeaveRequestController {
     })
     @GetMapping("/employee/{employeeId}")
     public ResponseEntity<java.util.List<LeaveRequestDTO>> getLeaveRequestsByEmployeeId(@PathVariable UUID employeeId,
-                                                                                        @AuthenticationCurrentUser User currentUser) {
+                                                                                        @AuthenticationPrincipal(expression = "user") User currentUser) {
         log.info("Fetching leave requests for employee ID: {} by user: {}", employeeId, currentUser.getEmail());
         java.util.List<LeaveRequestDTO> leaveRequests = leaveRequestService.getLeaveRequestsByEmployeeId(employeeId);
         return ResponseEntity.ok(leaveRequests);
@@ -94,7 +97,7 @@ public class LeaveRequestController {
     })
     @GetMapping("/status/{status}")
     public ResponseEntity<java.util.List<LeaveRequestDTO>> getLeaveRequestsByStatus(@PathVariable String status,
-                                                                                    @AuthenticationCurrentUser User currentUser) {
+                                                                                    @AuthenticationPrincipal(expression = "user") User currentUser) {
         log.info("Fetching leave requests with status: {} by user: {}", status, currentUser.getEmail());
         java.util.List<LeaveRequestDTO> leaveRequests = leaveRequestService.getLeaveRequestsByStatus(status);
         return ResponseEntity.ok(leaveRequests);
@@ -112,7 +115,7 @@ public class LeaveRequestController {
     public ResponseEntity<java.util.List<LeaveRequestDTO>> getLeaveRequestsByDateRange(
             @RequestParam LocalDateTime startDate,
             @RequestParam LocalDateTime endDate,
-            @AuthenticationCurrentUser User currentUser) {
+            @AuthenticationPrincipal(expression = "user") User currentUser) {
         log.info("Fetching leave requests from {} to {} by user: {}", startDate, endDate, currentUser.getEmail());
         java.util.List<LeaveRequestDTO> leaveRequests = leaveRequestService.getLeaveRequestsByDateRange(startDate, endDate);
         return ResponseEntity.ok(leaveRequests);
@@ -136,7 +139,7 @@ public class LeaveRequestController {
             @RequestParam(required = false) String status,
             @RequestParam(required = false) LocalDateTime startDate,
             @RequestParam(required = false) LocalDateTime endDate,
-            @AuthenticationCurrentUser User currentUser) {
+            @AuthenticationPrincipal(expression = "user") User currentUser) {
         log.info("Fetching leave requests with filters by user: {}", currentUser.getEmail());
         Page<LeaveRequestDTO> leaveRequests = leaveRequestService.getAllLeaveRequests(page, size, sortBy, direction,
                 employeeId, status, startDate, endDate, currentUser);
@@ -158,7 +161,7 @@ public class LeaveRequestController {
     @PutMapping("/{id}/approve")
     public ResponseEntity<LeaveRequestDTO> approveLeaveRequest(@PathVariable UUID id,
                                                                @Valid @RequestBody LeaveRequestApprovalDTO dto,
-                                                               @AuthenticationCurrentUser User currentUser) {
+                                                               @AuthenticationPrincipal(expression = "user") User currentUser) {
         log.info("Approving leave request with ID: {} by user: {}", id, currentUser.getEmail());
         // Set status to APPROVED
         dto.setStatus("APPROVED");
@@ -181,7 +184,7 @@ public class LeaveRequestController {
     @PutMapping("/{id}/reject")
     public ResponseEntity<LeaveRequestDTO> rejectLeaveRequest(@PathVariable UUID id,
                                                               @Valid @RequestBody LeaveRequestApprovalDTO dto,
-                                                              @AuthenticationCurrentUser User currentUser) {
+                                                              @AuthenticationPrincipal(expression = "user") User currentUser) {
         log.info("Rejecting leave request with ID: {} by user: {}", id, currentUser.getEmail());
         // Set status to REJECTED
         dto.setStatus("REJECTED");
@@ -203,7 +206,7 @@ public class LeaveRequestController {
     })
     @DeleteMapping("/{id}/cancel")
     public ResponseEntity<LeaveRequestDTO> cancelLeaveRequest(@PathVariable UUID id,
-                                                              @AuthenticationCurrentUser User currentUser) {
+                                                              @AuthenticationPrincipal(expression = "user") User currentUser) {
         log.info("Cancelling leave request with ID: {} by user: {}", id, currentUser.getEmail());
         LeaveRequestDTO cancelledLeaveRequest = leaveRequestService.cancelLeaveRequest(id, currentUser);
         return ResponseEntity.ok(cancelledLeaveRequest);

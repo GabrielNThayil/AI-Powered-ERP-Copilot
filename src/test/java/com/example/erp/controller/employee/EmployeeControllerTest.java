@@ -1,29 +1,33 @@
 package com.example.erp.controller.employee;
 
-import com.example.erp.dto.employee.EmployeeCreateDTO;
+import com.example.erp.exception.ResourceNotFoundException;
+import org.springframework.context.annotation.Import;
+import com.example.erp.security.config.SecurityConfig;
+import com.example.erp.support.WithMockUserPrinciple;
+import com.example.erp.dto.employee.EmployeeUpdateDTO;
+import java.util.List;
+import org.springframework.data.domain.PageImpl;import com.example.erp.dto.employee.EmployeeCreateDTO;
 import com.example.erp.dto.employee.EmployeeDTO;
 import com.example.erp.entity.User;
 import com.example.erp.entity.Employee;
 import com.example.erp.entity.Department;
 import com.example.erp.service.EmployeeService;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.junit.jupiter BeforeEach;
-import org.junit.jupiter Test;
-import org.junit.jupiter.extension.ExtendWith;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.MediaType;
-import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
-
 import java.time.LocalDateTime;
 import java.util.UUID;
-
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -33,6 +37,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Test for EmployeeController
  */
 @WebMvcTest(EmployeeController.class)
+@Import(SecurityConfig.class)
 @ExtendWith(MockitoExtension.class)
 class EmployeeControllerTest {
 
@@ -40,6 +45,13 @@ class EmployeeControllerTest {
 
     @MockBean
     private EmployeeService employeeService;
+
+    // Security filter dependencies (the JWT filter is part of the web layer slice).
+    @MockBean
+    private com.example.erp.security.JwtTokenUtil jwtTokenUtil;
+
+    @MockBean
+    private com.example.erp.security.service.CustomUserDetailsService customUserDetailsService;
 
     @Autowired
     private ObjectMapper objectMapper;
@@ -80,7 +92,7 @@ class EmployeeControllerTest {
         testEmployee.setSalary(50000.0);
         testEmployee.setDateOfJoining(LocalDateTime.now().minusYears(1));
         testEmployee.setDepartment(testDepartment);
-        testEmployee.setEmploymentStatus("FULL_TIME");
+        testEmployee.setEmploymentStatus(Employee.EmploymentStatus.FULL_TIME);
 
         createDTO = new EmployeeCreateDTO();
         createDTO.setEmployeeId("EMP002");
@@ -106,13 +118,13 @@ class EmployeeControllerTest {
         employeeDTO.setDateOfJoining(testEmployee.getDateOfJoining());
         employeeDTO.setDepartmentId(testEmployee.getDepartment().getId());
         employeeDTO.setDepartmentName(testEmployee.getDepartment().getName());
-        employeeDTO.setEmploymentStatus(testEmployee.getEmploymentStatus());
+        employeeDTO.setEmploymentStatus(testEmployee.getEmploymentStatus().name());
         employeeDTO.setCreatedAt(testEmployee.getCreatedAt());
         employeeDTO.setUpdatedAt(testEmployee.getUpdatedAt());
     }
 
     @Test
-    @WithMockUser(roles = "ADMIN")
+    @WithMockUserPrinciple(role = "ADMIN")
     void testCreateEmployee_Success() throws Exception {
         // Arrange
         when(employeeService.createEmployee(any(EmployeeCreateDTO.class), any(User.class))).thenReturn(employeeDTO);
@@ -127,7 +139,7 @@ class EmployeeControllerTest {
     }
 
     @Test
-    @WithMockUser(roles = "ADMIN")
+    @WithMockUserPrinciple(role = "ADMIN")
     void testCreateEmployee_BadRequest() throws Exception {
         // Arrange
         EmployeeCreateDTO invalidDto = new EmployeeCreateDTO();
@@ -141,7 +153,7 @@ class EmployeeControllerTest {
     }
 
     @Test
-    @WithMockUser(roles = "ADMIN")
+    @WithMockUserPrinciple(role = "ADMIN")
     void testGetEmployeeById_Success() throws Exception {
         // Arrange
         when(employeeService.getEmployeeById(any(UUID.class))).thenReturn(employeeDTO);
@@ -154,10 +166,10 @@ class EmployeeControllerTest {
     }
 
     @Test
-    @WithMockUser(roles = "ADMIN")
+    @WithMockUserPrinciple(role = "ADMIN")
     void testGetEmployeeById_NotFound() throws Exception {
         // Arrange
-        when(employeeService.getEmployeeById(any(UUID.class))).thenThrow(new RuntimeException("Employee not found"));
+        when(employeeService.getEmployeeById(any(UUID.class))).thenThrow(new ResourceNotFoundException("Employee not found"));
 
         // Act & Assert
         mockMvc.perform(get("/api/v1/employees/{id}", UUID.randomUUID()))
@@ -165,7 +177,7 @@ class EmployeeControllerTest {
     }
 
     @Test
-    @WithMockUser(roles = "ADMIN")
+    @WithMockUserPrinciple(role = "ADMIN")
     void testGetEmployeeByEmployeeId_Success() throws Exception {
         // Arrange
         when(employeeService.getEmployeeByEmployeeId(any(String.class))).thenReturn(employeeDTO);
@@ -177,11 +189,12 @@ class EmployeeControllerTest {
     }
 
     @Test
-    @WithMockUser(roles = "ADMIN")
+    @WithMockUserPrinciple(role = "ADMIN")
     void testGetAllEmployees_Success() throws Exception {
         // Arrange
-        when(employeeService.getAllEmployees(anyInt(), anyInt(), anyString(), anyString(),
-                anyString(), anyString(), anyString(), any(UUID.class), anyString(), any(User.class)))
+        // Optional filters that are not sent arrive as null.
+        when(employeeService.getAllEmployees(eq(0), eq(10), eq("createdAt"), eq("desc"),
+                isNull(), isNull(), isNull(), isNull(), isNull()))
                 .thenReturn(new PageImpl<>(List.of(employeeDTO)));
 
         // Act & Assert
@@ -196,7 +209,7 @@ class EmployeeControllerTest {
     }
 
     @Test
-    @WithMockUser(roles = "ADMIN")
+    @WithMockUserPrinciple(role = "ADMIN")
     void testUpdateEmployee_Success() throws Exception {
         // Arrange
         EmployeeUpdateDTO updateDTO = new EmployeeUpdateDTO();
@@ -216,7 +229,7 @@ class EmployeeControllerTest {
     }
 
     @Test
-    @WithMockUser(roles = "ADMIN")
+    @WithMockUserPrinciple(role = "ADMIN")
     void testDeleteEmployee_Success() throws Exception {
         // Arrange
         doNothing().when(employeeService).deleteEmployee(any(UUID.class), any(User.class));
@@ -227,7 +240,7 @@ class EmployeeControllerTest {
     }
 
     @Test
-    @WithMockUser(roles = "ADMIN")
+    @WithMockUserPrinciple(role = "ADMIN")
     void testGetEmployeesByDepartmentId_Success() throws Exception {
         // Arrange
         when(employeeService.getEmployeesByDepartmentId(any(UUID.class)))

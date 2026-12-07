@@ -1,24 +1,21 @@
 package com.example.erp.service;
 
-import com.example.erp.dto.aicopilot.AiCopilotRequestDTO;
+import com.example.erp.entity.LeaveRequest;import com.example.erp.dto.aicopilot.AiCopilotRequestDTO;
 import com.example.erp.dto.aicopilot.AiCopilotResponseDTO;
 import com.example.erp.entity.*;
 import com.example.erp.repository.*;
-import org.junit.jupiter.BeforeEach;
-import org.junit.jupiter.Test;
-import org.junit.jupiter.extension.ExtendWith;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.test.util.ReflectionTestUtils;
-
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-
-import static org.junit.jupiter.Assertions.*;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
@@ -41,7 +38,7 @@ class AiCopilotServiceTest {
     private ExpenseRepository expenseRepository;
 
     @Mock
-    private org.springframework.web.reactive.function.client.WebClient webClient;
+    private GeminiClient geminiClient;
 
     @InjectMocks
     private AiCopilotService aiCopilotService;
@@ -52,9 +49,6 @@ class AiCopilotServiceTest {
 
     @BeforeEach
     void setUp() {
-        // Set the Gemini API key via reflection
-        ReflectionTestUtils.setField(aiCopilotService, "geminiApiKey", "test-api-key");
-
         currentUser = new User();
         currentUser.setId(UUID.randomUUID());
         currentUser.setName("Test User");
@@ -72,7 +66,7 @@ class AiCopilotServiceTest {
         testEmployee.setDesignation("Test Engineer");
         testEmployee.setSalary(50000.0);
         testEmployee.setDateOfJoining(LocalDateTime.now().minusYears(1));
-        testEmployee.setEmploymentStatus("FULL_TIME");
+        testEmployee.setEmploymentStatus(Employee.EmploymentStatus.FULL_TIME);
 
         testDepartment = new Department();
         testDepartment.setId(UUID.randomUUID());
@@ -134,7 +128,7 @@ class AiCopilotServiceTest {
         request.setQuestion("How many pending leave requests are there?");
 
         // Mock the leave request repository
-        when(leaveRequestRepository.countByStatus("PENDING")).thenReturn(5L);
+        when(leaveRequestRepository.countByStatus(LeaveRequest.LeaveStatus.PENDING)).thenReturn(5L);
 
         // Act
         AiCopilotResponseDTO result = aiCopilotService.processQuestion(request);
@@ -167,19 +161,60 @@ class AiCopilotServiceTest {
     }
 
     @Test
-    void testProcessQuestion_UnknownQuestion() {
-        // Arrange
+    void testProcessQuestion_UnknownQuestion_WithoutGemini_ReturnsFallback() {
+        when(geminiClient.isConfigured()).thenReturn(false);
         AiCopilotRequestDTO request = new AiCopilotRequestDTO();
         request.setQuestion("What is the meaning of life?");
 
-        // Act
         AiCopilotResponseDTO result = aiCopilotService.processQuestion(request);
 
-        // Assert
-        assertNotNull(result);
-        // The service should return a default response for unknown questions
-        assertTrue(result.getAnswer().contains("I'm sorry, I don't have enough information"));
+        assertEquals(AiCopilotService.FALLBACK_ANSWER, result.getAnswer());
         assertTrue(result.getSuggestions().length > 0);
+        verify(geminiClient, never()).generate(anyString());
+    }
+
+    @Test
+    void testProcessQuestion_UnknownQuestion_AsksGeminiWithLiveData() {
+        when(geminiClient.isConfigured()).thenReturn(true);
+        when(employeeRepository.count()).thenReturn(42L);
+        when(departmentRepository.count()).thenReturn(5L);
+        when(leaveRequestRepository.countByStatus(LeaveRequest.LeaveStatus.PENDING)).thenReturn(3L);
+        when(employeeRepository.countEmployeesPerDepartment()).thenReturn(
+                java.util.Collections.singletonList(new Object[]{UUID.randomUUID(), "Engineering", 20L}));
+        when(geminiClient.generate(anyString())).thenReturn(java.util.Optional.of("Engineering is the largest team."));
+        AiCopilotRequestDTO request = new AiCopilotRequestDTO();
+        request.setQuestion("Which team is the largest?");
+
+        AiCopilotResponseDTO result = aiCopilotService.processQuestion(request);
+
+        assertEquals("Engineering is the largest team.", result.getAnswer());
+        org.mockito.ArgumentCaptor<String> prompt = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(geminiClient).generate(prompt.capture());
+        assertTrue(prompt.getValue().contains("Total employees: 42"));
+        assertTrue(prompt.getValue().contains("Pending leave requests: 3"));
+        assertTrue(prompt.getValue().contains("- Engineering: 20"));
+        assertTrue(prompt.getValue().contains("Question: Which team is the largest?"));
+    }
+
+    @Test
+    void testProcessQuestion_GeminiFailure_ReturnsFallback() {
+        when(geminiClient.isConfigured()).thenReturn(true);
+        when(employeeRepository.countEmployeesPerDepartment()).thenReturn(java.util.Collections.emptyList());
+        when(geminiClient.generate(anyString())).thenReturn(java.util.Optional.empty());
+        AiCopilotRequestDTO request = new AiCopilotRequestDTO();
+        request.setQuestion("Summarise our workforce");
+
+        assertEquals(AiCopilotService.FALLBACK_ANSWER, aiCopilotService.processQuestion(request).getAnswer());
+    }
+
+    @Test
+    void testProcessQuestion_WordsContainingHi_AreNotGreetings() {
+        // "which" and "this" contain "hi"; they must not trigger the greeting.
+        when(geminiClient.isConfigured()).thenReturn(false);
+        AiCopilotRequestDTO request = new AiCopilotRequestDTO();
+        request.setQuestion("Which policy applies this quarter?");
+
+        assertEquals(AiCopilotService.FALLBACK_ANSWER, aiCopilotService.processQuestion(request).getAnswer());
     }
 
     @Test

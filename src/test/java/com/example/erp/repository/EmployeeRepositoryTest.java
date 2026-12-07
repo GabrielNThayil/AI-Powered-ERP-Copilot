@@ -1,21 +1,18 @@
 package com.example.erp.repository;
-
 import com.example.erp.entity.Employee;
 import com.example.erp.entity.User;
 import com.example.erp.entity.Department;
-import org.junit.jupiter.BeforeEach;
-import org.junit.jupiter.Test;
-import org.junit.jupiter.extension.ExtendWith;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
-
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-
-import static org.junit.jupiter.Assertions.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Test for EmployeeRepository custom queries
@@ -64,7 +61,7 @@ class EmployeeRepositoryTest {
         testEmployee.setSalary(50000.0);
         testEmployee.setDateOfJoining(LocalDateTime.now().minusYears(1));
         testEmployee.setDepartment(testDepartment);
-        testEmployee.setEmploymentStatus("FULL_TIME");
+        testEmployee.setEmploymentStatus(Employee.EmploymentStatus.FULL_TIME);
         entityManager.persist(testEmployee);
         entityManager.flush();
     }
@@ -137,7 +134,7 @@ class EmployeeRepositoryTest {
         recentEmp.setSalary(40000.0);
         recentEmp.setDateOfJoining(LocalDateTime.now().minusDays(10)); // joined 10 days ago
         recentEmp.setDepartment(recentDept);
-        recentEmp.setEmploymentStatus("FULL_TIME");
+        recentEmp.setEmploymentStatus(Employee.EmploymentStatus.FULL_TIME);
         entityManager.persist(recentEmp);
         entityManager.flush();
 

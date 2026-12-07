@@ -19,25 +19,26 @@ public interface ExpenseRepository extends JpaRepository<Expense, UUID> {
 
     List<Expense> findByEmployeeId(UUID employeeId);
 
-    List<Expense> findByStatus(String status);
+    List<Expense> findByStatus(Expense.ExpenseStatus status);
 
     List<Expense> findByExpenseDateBetween(LocalDateTime start, LocalDateTime end);
 
     Optional<Expense> findByIdAndEmployeeId(UUID id, UUID employeeId);
 
-    Long countByStatus(String status);
+    Long countByStatus(Expense.ExpenseStatus status);
 
-    @Query("SELECT DATE_TRUNC('month', e.expenseDate) as month, SUM(e.amount) " +
+    // Returns rows of [year, month, total]. YEAR()/MONTH() are portable JPQL (PostgreSQL and H2).
+    @Query("SELECT YEAR(e.expenseDate), MONTH(e.expenseDate), SUM(e.amount) " +
            "FROM Expense e " +
            "WHERE e.expenseDate >= :startDate " +
-           "GROUP BY DATE_TRUNC('month', e.expenseDate) " +
-           "ORDER BY month")
+           "GROUP BY YEAR(e.expenseDate), MONTH(e.expenseDate) " +
+           "ORDER BY YEAR(e.expenseDate), MONTH(e.expenseDate)")
     List<Object[]> getMonthlyExpenseTrends(@Param("startDate") LocalDateTime startDate);
 
-    @Query("SELECT e.department.id, e.department.name, SUM(e.amount) " +
-           "FROM Expense e " +
+    @Query("SELECT d.id, d.name, SUM(e.amount) " +
+           "FROM Expense e JOIN e.employee emp JOIN emp.department d " +
            "WHERE e.expenseDate >= :startDate AND e.expenseDate <= :endDate " +
-           "GROUP BY e.department.id, e.department.name")
+           "GROUP BY d.id, d.name")
     List<Object[]> getDepartmentExpenseBreakdown(@Param("startDate") LocalDateTime startDate,
                                                  @Param("endDate") LocalDateTime endDate);
 

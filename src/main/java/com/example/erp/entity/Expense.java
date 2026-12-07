@@ -26,7 +26,7 @@ public class Expense {
     @JoinColumn(name = "employee_id", nullable = false)
     private Employee employee;
 
-    @Column(name = "amount", precision = 10, scale = 2)
+    @Column(name = "amount")
     private Double amount;
 
     @Column(name = "category", length = 100)

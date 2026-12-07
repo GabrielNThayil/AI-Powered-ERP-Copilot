@@ -14,7 +14,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationCurrentUser;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 @Tag(name = "Dashboard & Analytics", description = "Dashboard and analytics APIs")
@@ -37,7 +37,7 @@ public class DashboardController {
     })
     @GetMapping("/summary")
     @Cacheable(value = "dashboardSummary", key = "#root.method.name")
-    public ResponseEntity<SummaryDTO> getSummary(@AuthenticationCurrentUser User currentUser) {
+    public ResponseEntity<SummaryDTO> getSummary(@AuthenticationPrincipal(expression = "user") User currentUser) {
         log.info("Fetching dashboard summary by user: {}", currentUser.getEmail());
         SummaryDTO summary = dashboardService.getSummary();
         return ResponseEntity.ok(summary);
@@ -53,7 +53,7 @@ public class DashboardController {
     })
     @GetMapping("/employees-per-department")
     @Cacheable(value = "dashboardEmployeesPerDepartment", key = "#root.method.name")
-    public ResponseEntity<java.util.List<EmployeesPerDepartmentDTO>> getEmployeesPerDepartment(@AuthenticationCurrentUser User currentUser) {
+    public ResponseEntity<java.util.List<EmployeesPerDepartmentDTO>> getEmployeesPerDepartment(@AuthenticationPrincipal(expression = "user") User currentUser) {
         log.info("Fetching employees per department by user: {}", currentUser.getEmail());
         java.util.List<EmployeesPerDepartmentDTO> list = dashboardService.getEmployeesPerDepartment();
         return ResponseEntity.ok(list);
@@ -69,7 +69,7 @@ public class DashboardController {
     })
     @GetMapping("/pending-leaves")
     @Cacheable(value = "dashboardPendingLeaves", key = "#root.method.name")
-    public ResponseEntity<PendingLeavesCountDTO> getPendingLeavesCount(@AuthenticationCurrentUser User currentUser) {
+    public ResponseEntity<PendingLeavesCountDTO> getPendingLeavesCount(@AuthenticationPrincipal(expression = "user") User currentUser) {
         log.info("Fetching pending leaves count by user: {}", currentUser.getEmail());
         PendingLeavesCountDTO count = dashboardService.getPendingLeavesCount();
         return ResponseEntity.ok(count);
@@ -85,7 +85,7 @@ public class DashboardController {
     })
     @GetMapping("/approved-leaves")
     @Cacheable(value = "dashboardApprovedLeaves", key = "#root.method.name")
-    public ResponseEntity<ApprovedLeavesCountDTO> getApprovedLeavesCount(@AuthenticationCurrentUser User currentUser) {
+    public ResponseEntity<ApprovedLeavesCountDTO> getApprovedLeavesCount(@AuthenticationPrincipal(expression = "user") User currentUser) {
         log.info("Fetching approved leaves count by user: {}", currentUser.getEmail());
         ApprovedLeavesCountDTO count = dashboardService.getApprovedLeavesCount();
         return ResponseEntity.ok(count);
@@ -101,7 +101,7 @@ public class DashboardController {
     })
     @GetMapping("/pending-expenses")
     @Cacheable(value = "dashboardPendingExpenses", key = "#root.method.name")
-    public ResponseEntity<PendingExpensesCountDTO> getPendingExpensesCount(@AuthenticationCurrentUser User currentUser) {
+    public ResponseEntity<PendingExpensesCountDTO> getPendingExpensesCount(@AuthenticationPrincipal(expression = "user") User currentUser) {
         log.info("Fetching pending expenses count by user: {}", currentUser.getEmail());
         PendingExpensesCountDTO count = dashboardService.getPendingExpensesCount();
         return ResponseEntity.ok(count);
@@ -117,7 +117,7 @@ public class DashboardController {
     })
     @GetMapping("/approved-expenses")
     @Cacheable(value = "dashboardApprovedExpenses", key = "#root.method.name")
-    public ResponseEntity<ApprovedExpensesCountDTO> getApprovedExpensesCount(@AuthenticationCurrentUser User currentUser) {
+    public ResponseEntity<ApprovedExpensesCountDTO> getApprovedExpensesCount(@AuthenticationPrincipal(expression = "user") User currentUser) {
         log.info("Fetching approved expenses count by user: {}", currentUser.getEmail());
         ApprovedExpensesCountDTO count = dashboardService.getApprovedExpensesCount();
         return ResponseEntity.ok(count);
@@ -133,7 +133,7 @@ public class DashboardController {
     })
     @GetMapping("/monthly-expense-trends")
     @Cacheable(value = "dashboardMonthlyExpenseTrends", key = "#root.method.name")
-    public ResponseEntity<java.util.List<MonthlyExpenseTrendsDTO>> getMonthlyExpenseTrends(@AuthenticationCurrentUser User currentUser) {
+    public ResponseEntity<java.util.List<MonthlyExpenseTrendsDTO>> getMonthlyExpenseTrends(@AuthenticationPrincipal(expression = "user") User currentUser) {
         log.info("Fetching monthly expense trends by user: {}", currentUser.getEmail());
         java.util.List<MonthlyExpenseTrendsDTO> list = dashboardService.getMonthlyExpenseTrends();
         return ResponseEntity.ok(list);
@@ -149,7 +149,7 @@ public class DashboardController {
     })
     @GetMapping("/department-expense-breakdown")
     @Cacheable(value = "dashboardDepartmentExpenseBreakdown", key = "#root.method.name")
-    public ResponseEntity<java.util.List<DepartmentExpenseBreakdownDTO>> getDepartmentExpenseBreakdown(@AuthenticationCurrentUser User currentUser) {
+    public ResponseEntity<java.util.List<DepartmentExpenseBreakdownDTO>> getDepartmentExpenseBreakdown(@AuthenticationPrincipal(expression = "user") User currentUser) {
         log.info("Fetching department expense breakdown by user: {}", currentUser.getEmail());
         java.util.List<DepartmentExpenseBreakdownDTO> list = dashboardService.getDepartmentExpenseBreakdown();
         return ResponseEntity.ok(list);
@@ -165,7 +165,7 @@ public class DashboardController {
     })
     @GetMapping("/new-employees-month")
     @Cacheable(value = "dashboardNewEmployeesThisMonth", key = "#root.method.name")
-    public ResponseEntity<NewEmployeesThisMonthDTO> getNewEmployeesThisMonth(@AuthenticationCurrentUser User currentUser) {
+    public ResponseEntity<NewEmployeesThisMonthDTO> getNewEmployeesThisMonth(@AuthenticationPrincipal(expression = "user") User currentUser) {
         log.info("Fetching new employees this month by user: {}", currentUser.getEmail());
         NewEmployeesThisMonthDTO count = dashboardService.getNewEmployeesThisMonth();
         return ResponseEntity.ok(count);
