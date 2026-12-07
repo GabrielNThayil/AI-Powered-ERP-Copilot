@@ -1,4 +1,4 @@
-# Phase 1: REST API Specification
+# REST API Specification
 
 ## 1. Conventions
 

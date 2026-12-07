@@ -1,4 +1,4 @@
-# Phase 1: Database Design & ERD
+# Database Design & ERD
 
 ## 1. Entity Relationship Diagram
 

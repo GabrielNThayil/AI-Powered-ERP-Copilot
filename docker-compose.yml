@@ -1,0 +1,32 @@
+# Local stack: PostgreSQL + the API. Flyway creates the schema and seed data on first start.
+# Set JWT_SECRET (and GEMINI_API_KEY for the AI copilot) in your shell or a .env file.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: erp_copilot
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports: ["5432:5432"]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d erp_copilot"]
+      interval: 5s
+      retries: 10
+
+  api:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: jdbc:postgresql://db:5432/erp_copilot
+      DATABASE_USERNAME: postgres
+      DATABASE_PASSWORD: postgres
+      JWT_SECRET: ${JWT_SECRET:-local-dev-only-secret-change-me-0123456789abcdef}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+    ports: ["8080:8080"]
+
+volumes:
+  pgdata: {}

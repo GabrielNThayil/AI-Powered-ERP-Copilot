@@ -1,4 +1,4 @@
-# Phase 1: System Design & Architecture
+# System Design & Architecture
 
 ## 1. Executive Summary
 
